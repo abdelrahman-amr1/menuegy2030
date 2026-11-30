@@ -2240,6 +2240,13 @@ footer {
   display: none;
 }
 
+/* Clean Menu Mode vs POS Mode visibility */
+body.menu-mode .pos-only-btn,
+body.menu-mode .pos-only-col,
+body.menu-mode .pos-only-field {
+  display: none !important;
+}
+
 /* ==================================================== */
 /* Printable Barcode & POS Thermal Receipt Styles */
 /* ==================================================== */
@@ -2249,7 +2256,7 @@ footer {
     margin: 0mm;
   }
 
-  /* Hide all UI elements except barcode & POS print containers */
+  /* Hide all UI elements except the active print container */
   body > *:not(#barcodePrintContainer):not(#posReceiptPrintContainer) {
     display: none !important;
   }
@@ -2258,7 +2265,8 @@ footer {
     display: none !important;
   }
 
-  #barcodePrintContainer, #posReceiptPrintContainer {
+  body.printing-barcode #barcodePrintContainer,
+  body.printing-pos #posReceiptPrintContainer {
     display: block !important;
     visibility: visible !important;
     position: absolute !important;
@@ -2269,6 +2277,11 @@ footer {
     padding: 0 !important;
     background: #ffffff !important;
     z-index: 99999999 !important;
+  }
+
+  body.printing-barcode #posReceiptPrintContainer,
+  body.printing-pos #barcodePrintContainer {
+    display: none !important;
   }
 
   /* POS Thermal Receipt Styles */

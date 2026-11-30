@@ -275,7 +275,10 @@ async function saveAllProducts(shopSlug, productsList) {
       unit: p.unit,
       available: p.available !== false,
       description: p.description || "",
-      image_url: p.image_url || ""
+      image_url: p.image_url || "",
+      is_featured: p.is_featured === true || p.is_featured === 'true',
+      wholesale_qty: parseFloat(p.wholesale_qty) || null,
+      wholesale_price: parseFloat(p.wholesale_price) || null
     }));
     
     const { error } = await window.supabaseDb
@@ -384,52 +387,39 @@ async function getShopUserPermissions(shopSlug) {
     },
     // 2. Invoices (الفواتير)
     invoices: {
-      view_sales_invoices: true, sales_new: true, sales_edit: true, sales_delete: false,
+      view_sales: true, sales_new: true, sales_edit: true, sales_delete: false, sales_return: true,
+      view_purchases: true, purchase_new: true, purchase_edit: true, purchase_delete: false, purchase_return: true,
       view_quotes: true, quote_new: true, quote_edit: true, quote_delete: false,
-      view_purchases: true, purchase_new: true, purchase_edit: true, purchase_delete: false,
-      view_stocktake: true,
-      view_branch_transfers: true, transfer_new: true, transfer_edit: true, transfer_delete: false,
-      view_adjustments: true, adjustment_new: true, adjustment_edit: true, adjustment_delete: false,
-      view_expenses: true, expense_new: true, expense_edit: true, expense_delete: false,
-      view_receipts: true, receipt_new: true, receipt_edit: true, receipt_delete: false,
-      transfer_safe_other: true,
-      track_cheques: true,
-      cancel_safe_flow: false,
-      close_credit_invoices: false,
-      allow_sale_edit_price: true,
-      allow_invoice_discount: true, max_discount_pct: 10, max_discount_val: 0,
-      allow_sale_below_cost: false,
-      allow_credit_sales: true,
-      track_sales_invoices: true,
-      view_invoice_profit: true,
-      sales_return: true,
-      purchase_return: true,
-      allow_credit_purchase: true,
-      edit_tax_sales: false,
-      edit_tax_purchases: false
+      edit_price: true,
+      discount: true, max_discount: 10,
+      below_cost: false,
+      view_profit: true,
+      credit_sales: true
     },
     // 3. Inventory / Stock (البضاعة)
     inventory: {
       view_items: true, item_new: true, item_edit: true, item_delete: false,
-      item_movement_report: true,
-      stock_report: true,
-      store_movement_report: true,
-      view_cost_price: true,
-      allow_negative_stock: false,
-      print_barcode_labels: true
+      item_movement: true,
+      store_items: true,
+      store_movement: true,
+      view_cost: true,
+      negative_sale: false,
+      print_barcode: true
     },
     // 4. Accounts (الحسابات)
     accounts: {
-      view_accounts: true, acc_new: true, acc_edit: true, acc_delete: false,
-      allowed_customer: true, allowed_supplier: true, allowed_rep: true, allowed_other: true,
-      view_account_balance: true,
-      view_account_statement: true
+      view: true, new: true, edit: true, delete: false,
+      balance: true,
+      statement: true,
+      type_customer: true, type_supplier: true, type_rep: true, type_other: true
     },
     // 5. Treasury (الخزينة)
     treasury: {
-      view_treasury_flow: true,
-      analyze_receipts: true,
-      analyze_expenses: true
+      view_receipts: true, receipt_new: true, receipt_edit: true, receipt_delete: false,
+      view_expenses: true, expense_new: true, expense_edit: true, expense_delete: false,
+      view_flow: true,
+      transfer: true,
+      close_shift: true
     },
     // 6. Advanced Reports (تقارير متقدمة)
     advanced_reports: {
@@ -440,17 +430,26 @@ async function getShopUserPermissions(shopSlug) {
     },
     // 7. Installments (تقسيط)
     installments: {
-      view_contracts: true, contract_new: true, contract_edit: true, contract_delete: false,
+      view_contracts: true, contract_new: true,
       pay_installment: true,
       due_overdue_installments: true
     }
   };
 
+  function mergePerms(saved) {
+    const merged = {};
+    for (const section of Object.keys(defaultPermissions)) {
+      merged[section] = { ...defaultPermissions[section], ...(saved && saved[section] ? saved[section] : {}) };
+    }
+    return merged;
+  }
+
   try {
     const shop = await getShopProfile(shopSlug);
     if (shop && shop.user_permissions && Object.keys(shop.user_permissions).length > 0) {
-      localStorage.setItem(localKey, JSON.stringify(shop.user_permissions));
-      return { ...defaultPermissions, ...shop.user_permissions };
+      const merged = mergePerms(shop.user_permissions);
+      localStorage.setItem(localKey, JSON.stringify(merged));
+      return merged;
     }
   } catch (e) {
     console.error("Error fetching permissions from Supabase:", e);
@@ -460,7 +459,7 @@ async function getShopUserPermissions(shopSlug) {
   const savedLocal = localStorage.getItem(localKey);
   if (savedLocal) {
     try {
-      return { ...defaultPermissions, ...JSON.parse(savedLocal) };
+      return mergePerms(JSON.parse(savedLocal));
     } catch (err) {
       console.error("Error parsing local perms:", err);
     }
@@ -659,32 +658,49 @@ async function getTreasuryBalanceSinceLastShift(shopId) {
 async function closeCurrentShift(shopId, userId, expectedAmount, actualAmount, floatAmount) {
   if (!isDbConnected()) return false;
   try {
+    const expectedNum = parseFloat(expectedAmount) || 0;
+    const actualNum = parseFloat(actualAmount) || 0;
+    const floatNum = parseFloat(floatAmount) || 0;
+    const variance = actualNum - expectedNum;
+
     // 1. Record the shift closing
-    const variance = parseFloat(actualAmount) - parseFloat(expectedAmount);
     const { error: shiftError } = await window.supabaseDb
       .from("shifts")
       .insert([{
         shop_id: shopId,
         user_id: userId,
+        starting_balance: floatNum,
         end_time: new Date().toISOString(),
-        expected_amount: expectedAmount,
-        actual_amount: actualAmount,
+        expected_amount: expectedNum,
+        actual_amount: actualNum,
         variance: variance,
         status: 'closed'
       }]);
       
     if (shiftError) throw shiftError;
     
-    // 2. Optional: "Empty the drawer" logic. We can do this by adding an "expense" transaction 
-    // to zero out the drawer, and an "income" transaction for the new float amount.
-    // For simplicity, we just add the 'floatAmount' as a new 'income' (رصيد افتتاحي) to mark the new shift start.
+    // 2. Zero out the previous drawer cleanly regardless of variance:
+    // Record delivered cash, then settle any shortage/surplus variance so the new shift starts strictly at floatNum
+    if (actualNum > 0) {
+      const ok1 = await addTreasuryTransaction(shopId, 'expense', actualNum, 'إقفال وردية وتسليم نقدية', `تسليم نقدية الوردية من ${userId}`, userId);
+      if (!ok1) throw new Error("Failed to log shift cash handover");
+    }
+
+    if (variance < 0) {
+      const okVar = await addTreasuryTransaction(shopId, 'expense', Math.abs(variance), 'تسوية عجز وردية', `تسوية عجز نقدي عند إقفال الوردية بواسطة ${userId}`, userId);
+      if (!okVar) throw new Error("Failed to log shift shortage settlement");
+    } else if (variance > 0) {
+      const okVar = await addTreasuryTransaction(shopId, 'income', variance, 'تسوية زيادة وردية', `تسوية زيادة نقدية عند إقفال الوردية بواسطة ${userId}`, userId);
+      if (!okVar) throw new Error("Failed to log shift surplus settlement");
+      // Also pull out the surplus cash along with actualNum if it was physically handed over
+      const okSurplusOut = await addTreasuryTransaction(shopId, 'expense', variance, 'تسليم زيادة وردية', `تسليم فائض عد الدرج مع عهدة ${userId}`, userId);
+      if (!okSurplusOut) throw new Error("Failed to log shift surplus handover");
+    }
     
-    // First, remove the actual cash from drawer (transfer to safe/owner)
-    await addTreasuryTransaction(shopId, 'expense', actualAmount, 'إقفال وردية وتسليم نقدية', `تسليم نقدية الوردية من ${userId}`, userId);
-    
-    // Then, add the float amount for the next shift if > 0
-    if (parseFloat(floatAmount) > 0) {
-      await addTreasuryTransaction(shopId, 'income', floatAmount, 'رصيد افتتاحي', `فكة متبقية في الدرج للوردية الجديدة`, userId);
+    // 3. Add the float amount for the next shift if > 0
+    if (floatNum > 0) {
+      const okFloat = await addTreasuryTransaction(shopId, 'income', floatNum, 'رصيد افتتاحي', `فكة متبقية في الدرج للوردية الجديدة`, userId);
+      if (!okFloat) throw new Error("Failed to log next shift opening float");
     }
 
     return true;
@@ -765,7 +781,7 @@ async function getAdvancedReportsData(shopId, period = 'today') {
     const { data: invoices, error: invError } = await window.supabaseDb
       .from("invoices")
       .select(`
-        id, created_at, type, final_total,
+        id, created_at, type, subtotal, discount, vat, final_total,
         invoice_items (
           qty, cost_price, sale_price, total_price, product_name
         )
@@ -776,7 +792,7 @@ async function getAdvancedReportsData(shopId, period = 'today') {
       
     if (invError) throw invError;
     
-    let totalSales = 0;
+    let totalSales = 0; // Net sales excluding VAT
     let totalCost = 0;
     let totalProfit = 0;
     let invoicesCount = invoices ? invoices.length : 0;
@@ -784,12 +800,14 @@ async function getAdvancedReportsData(shopId, period = 'today') {
     
     if (invoices) {
       invoices.forEach(inv => {
-        totalSales += parseFloat(inv.final_total);
+        const finalVal = parseFloat(inv.final_total) || 0;
+        const vatVal = parseFloat(inv.vat) || 0;
+        totalSales += Math.max(0, finalVal - vatVal);
         if (inv.invoice_items) {
           inv.invoice_items.forEach(item => {
-            const itemQty = parseFloat(item.qty);
-            const itemCost = parseFloat(item.cost_price) * itemQty;
-            const itemSale = parseFloat(item.total_price); // final after discount normally, but using item total here
+            const itemQty = parseFloat(item.qty) || 0;
+            const itemCost = (parseFloat(item.cost_price) || 0) * itemQty;
+            const itemSale = parseFloat(item.total_price) || 0;
             
             totalCost += itemCost;
             
@@ -823,43 +841,6 @@ async function getAdvancedReportsData(shopId, period = 'today') {
   } catch (e) {
     console.error("Error fetching reports:", e);
     return null;
-  }
-}
-
-// ==========================================
-// MONEY TRANSFERS MODULE (تحويلات الأموال)
-// ==========================================
-
-async function saveMoneyTransferData(transferData) {
-  if (!isDbConnected()) return false;
-  try {
-    const { error } = await window.supabaseDb
-      .from("money_transfers")
-      .insert([transferData]);
-      
-    if (error) throw error;
-    return true;
-  } catch (e) {
-    console.error("Error saving money transfer:", e);
-    return false;
-  }
-}
-
-async function getRecentMoneyTransfers(shopId, limit = 50) {
-  if (!isDbConnected()) return [];
-  try {
-    const { data, error } = await window.supabaseDb
-      .from("money_transfers")
-      .select("*")
-      .eq("shop_id", shopId)
-      .order("created_at", { ascending: false })
-      .limit(limit);
-      
-    if (error) throw error;
-    return data || [];
-  } catch (e) {
-    console.error("Error fetching money transfers:", e);
-    return [];
   }
 }
 
@@ -930,11 +911,41 @@ async function updateEWalletBalance(walletId, amountChange) {
 async function processMoneyTransfer(transferData) {
   if (!isDbConnected()) return false;
   try {
-    // 1. Save Transfer Record
+    const amount = parseFloat(transferData.amount) || 0;
+    const balanceDelta = transferData.type === "send" ? -amount : amount;
+
+    // 1. Check current wallet balance & update it atomically enough for client-side flow
+    const { data: wallet, error: fetchErr } = await window.supabaseDb
+      .from("e_wallets")
+      .select("electronic_balance")
+      .eq("id", transferData.wallet_id)
+      .single();
+    if (fetchErr) throw fetchErr;
+
+    const currentBal = parseFloat(wallet.electronic_balance) || 0;
+    if (transferData.type === "send" && currentBal < amount) {
+      throw new Error("Insufficient electronic wallet balance");
+    }
+
+    const updatedBal = currentBal + balanceDelta;
+    const { error: balErr } = await window.supabaseDb
+      .from("e_wallets")
+      .update({ electronic_balance: updatedBal })
+      .eq("id", transferData.wallet_id);
+    if (balErr) throw balErr;
+
+    // 2. Save Transfer Record
     const { error: insertError } = await window.supabaseDb
       .from("money_transfers")
       .insert([transferData]);
-    if (insertError) throw insertError;
+    if (insertError) {
+      // Rollback wallet balance if transfer insert fails
+      await window.supabaseDb
+        .from("e_wallets")
+        .update({ electronic_balance: currentBal })
+        .eq("id", transferData.wallet_id);
+      throw insertError;
+    }
     return true;
   } catch (e) {
     console.error("Error processing transfer:", e);

@@ -97,8 +97,8 @@
       </div>
     </div>
 
-    <!-- Sahl Quick Control Bar (User Permissions, System Settings, Subscription Info) -->
-    <div style="margin: -1rem 2rem 1.5rem 2rem; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: flex-start; direction: rtl;">
+    <!-- Sahl Quick Control Bar (POS/ERP Mode Only) -->
+    <div id="posControlBar" class="pos-only-btn" style="margin: -1rem 2rem 1.5rem 2rem; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: flex-start; direction: rtl;">
       <button onclick="openUserPermissionsModal()" class="btn" style="background: linear-gradient(135deg, #1e293b, #334155); color: #ffffff; border: 1px solid #475569; font-weight: 700; font-size: 0.88rem; padding: 0.65rem 1.2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer; transition: all 0.3s ease;">
         <i class="fa-solid fa-user-shield" style="color: #38bdf8; margin-left: 6px;"></i> بيانات وصلاحيات مستخدم
       </button>
@@ -119,7 +119,7 @@
         <i class="fa-solid fa-vault" style="color: #fcd34d; margin-left: 6px;"></i> الخزينة والمصروفات
       </button>
 
-      <button id="btnPurchasesMenu" onclick="openPurchasesModal()" class="btn" style="background: linear-gradient(135deg, #1e293b, #334155); color: #ffffff; border: 1px solid #475569; font-weight: 700; font-size: 0.88rem; padding: 0.65rem 1.2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer; transition: all 0.3s ease;">
+      <button id="btnPurchasesMenu" onclick="openPurchasesModal()" class="btn" style="display: none; background: linear-gradient(135deg, #1e293b, #334155); color: #ffffff; border: 1px solid #475569; font-weight: 700; font-size: 0.88rem; padding: 0.65rem 1.2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer; transition: all 0.3s ease;">
         <i class="fa-solid fa-truck-ramp-box" style="color: #f87171; margin-left: 6px;"></i> المشتريات والموردين
       </button>
 
@@ -152,11 +152,11 @@
         </div>
       </div>
       
-      <div class="stat-card" style="border-right-color: var(--danger-color);">
+      <div class="stat-card" id="statOutOfStockCard" style="border-right-color: var(--danger-color);">
         <div class="stat-icon" style="color: var(--danger-color);"><i class="fa-solid fa-circle-xmark"></i></div>
         <div class="stat-info">
           <h3 id="statOutOfStock">0</h3>
-          <p>منتجات نفذت كميتها بالمخزن</p>
+          <p id="statOutOfStockLabel">منتجات غير متوفرة / نفذت</p>
         </div>
       </div>
     </section>
@@ -184,7 +184,11 @@
         </div>
         
         <div class="admin-actions">
-          <button class="btn btn-outline" onclick="openBarcodeModal(null)" style="background: #0f172a; color: #fff; border-color: #334155;">
+          <button id="btnMenuQrCode" class="btn btn-outline" onclick="openMenuQrModal()" style="background: #1e130f; color: #d48a37; border-color: #d48a37;">
+            <i class="fa-solid fa-qrcode"></i>
+            <span>باركود المنيو (QR)</span>
+          </button>
+          <button id="btnBarcodeStickers" class="btn btn-outline pos-only-btn" onclick="openBarcodeModal(null)" style="background: #0f172a; color: #fff; border-color: #334155;">
             <i class="fa-solid fa-barcode" style="color: #38bdf8;"></i>
             <span>طباعة ملصقات الباركود</span>
           </button>
@@ -206,9 +210,9 @@
             <tr>
               <th style="width: 12%">القسم</th>
               <th style="width: 25%">اسم المنتج ومواصفاته</th>
-              <th style="width: 12%">الباركود / SKU</th>
-              <th style="width: 15%; text-align: center;">الكمية بالمخزن الرئيسي</th>
-              <th style="width: 10%">سعر التكلفة</th>
+              <th class="pos-only-col" style="width: 12%">الباركود / SKU</th>
+              <th class="pos-only-col" style="width: 15%; text-align: center;">الكمية بالمخزن الرئيسي</th>
+              <th class="pos-only-col" style="width: 10%">سعر التكلفة</th>
               <th style="width: 10%">سعر البيع (ج)</th>
               <th style="width: 8%; text-align: center;">التوافر</th>
               <th style="width: 8%; text-align: center;">إجراءات</th>
@@ -286,13 +290,13 @@
               <input type="number" id="prodPrice" required min="0" step="0.5" placeholder="مثال: 45">
             </div>
             
-            <div class="form-group">
+            <div class="form-group pos-only-field">
               <label for="prodCostPrice">سعر التكلفة / الشراء (ج)</label>
               <input type="number" id="prodCostPrice" min="0" step="0.5" placeholder="مثال: 30">
             </div>
           </div>
 
-          <div class="modal-form-row-2">
+          <div class="modal-form-row-2 pos-only-field">
             <div class="form-group">
               <label for="prodQty">الكمية المتاحة بالمخزن الرئيسي *</label>
               <input type="number" id="prodQty" required min="0" placeholder="مثال: 100">
@@ -304,7 +308,7 @@
             </div>
           </div>
 
-          <div class="modal-form-row-2">
+          <div class="modal-form-row-2 pos-only-field">
             <div class="form-group">
               <label for="prodBarcode">كود الصنف / الباركود</label>
               <input type="text" id="prodBarcode" placeholder="مثال: 2000100987" style="font-family: monospace; direction: ltr;">
@@ -1135,7 +1139,7 @@
         </button>
       </div>
 
-      <div class="modal-body" style="padding: 1rem; height: calc(90vh - 60px); overflow-hidden; background: #f1f5f9; direction: rtl; display: grid; grid-template-columns: 1.2fr 1fr; gap: 15px;">
+      <div class="modal-body" style="padding: 1rem; height: calc(90vh - 60px); overflow: hidden; background: #f1f5f9; direction: rtl; display: grid; grid-template-columns: 1.2fr 1fr; gap: 15px;">
         
         <!-- Left Column: Barcode Scanner & Quick Products Grid -->
         <div style="display: flex; flex-direction: column; gap: 10px; height: 100%; overflow: hidden;">
@@ -1164,11 +1168,9 @@
           <!-- Customer & Order Meta -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
             <div>
-              <label style="font-size: 11px; color: #64748b; display: block;">نوع العميل:</label>
+              <label style="font-size: 11px; color: #64748b; display: block;">العميل:</label>
               <select id="posCustomerSelect" style="padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px;">
-                <option value="cash">عميل نقدي (كاشير)</option>
-                <option value="credit">عميل آجل (حساب)</option>
-                <option value="vip">عميل مميز (VIP)</option>
+                <option value="cash">عميل نقدي سريع (بدون تسجيل)</option>
               </select>
             </div>
 
@@ -1178,7 +1180,6 @@
                 <option value="cash">نقداً (Cash)</option>
                 <option value="card">بطاقة / فيزا (Card)</option>
                 <option value="credit">آجل (Credit)</option>
-                <option value="installment">تقسيط (Installment)</option>
               </select>
             </div>
           </div>
@@ -1521,13 +1522,6 @@
     </div>
   </footer>
 
-  <!-- Supabase JS Client SDK -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../js/supabase-config.js?v=8"></script>
-
-  <!-- JsBarcode Library for SVG & Canvas Barcode rendering -->
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
-
   <!-- ========================================== -->
   <!-- 7. REPORTS & ANALYTICS MODAL (التقارير والأرباح) -->
   <!-- ========================================== -->
@@ -1606,10 +1600,7 @@
     </div>
   </div>
 
-  </div>
-
   <!-- ========================================== -->
-  
   <!-- 8. TREASURY & EXPENSES MODAL (الخزينة والمصروفات) -->
   <!-- ========================================== -->
   <div class="modal-overlay" id="treasuryModalOverlay" onclick="closeTreasuryModal()">
@@ -1758,8 +1749,6 @@
     </div>
   </div>
 
-  </div>
-
   <!-- ========================================== -->
   <!-- 9. PURCHASES & SUPPLIERS MODAL (المشتريات والموردين) -->
   <!-- ========================================== -->
@@ -1783,8 +1772,43 @@
     </div>
   </div>
 
+  <!-- ========================================== -->
+  <!-- 11. MENU QR CODE MODAL (باركود المنيو للطباعة والمشاركة) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="menuQrModalOverlay" onclick="closeMenuQrModal()">
+    <div class="modal-card" onclick="event.stopPropagation()" style="max-width: 460px; width: 95%;">
+      <div class="modal-header" style="background: #1e130f; color: #fff; padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between;">
+        <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: #d48a37;">
+          <i class="fa-solid fa-qrcode"></i> باركود المنيو المباشر (QR Code)
+        </h3>
+        <button onclick="closeMenuQrModal()" class="btn" style="background: rgba(255,255,255,0.15); color: #fff; border: none; padding: 5px 12px; font-size: 0.85rem; cursor: pointer;">
+          <i class="fa-solid fa-xmark"></i> إغلاق
+        </button>
+      </div>
+      <div class="modal-body" style="padding: 1.5rem; text-align: center; background: #fff; direction: rtl;">
+        <p style="font-size: 0.9rem; color: #475569; margin-bottom: 12px;">امسح الكود لفتح المنيو الإلكتروني مباشرة على موبايل العميل:</p>
+        <div id="menuQrCardBox" style="display: inline-block; padding: 16px; border: 2px solid #d48a37; border-radius: 14px; background: #fff;">
+          <div id="menuQrShopName" style="font-weight: 800; font-size: 1.05rem; color: #120e0c; margin-bottom: 8px;">منيو المتجر</div>
+          <img id="menuQrImg" src="" alt="Menu QR Code" style="width: 220px; height: 220px; display: block; margin: 0 auto;">
+          <div id="menuQrUrlText" style="font-family: monospace; font-size: 0.72rem; color: #64748b; margin-top: 8px; word-break: break-all;"></div>
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 16px; justify-content: center; flex-wrap: wrap;">
+          <button type="button" onclick="copyMenuShareLink()" class="btn btn-outline" style="font-size: 0.85rem;">
+            <i class="fa-solid fa-copy"></i> نسخ رابط المنيو
+          </button>
+          <a id="menuQrDownloadBtn" href="#" download="menu-qr.png" target="_blank" class="btn btn-primary" style="font-size: 0.85rem;">
+            <i class="fa-solid fa-download"></i> فتح / تحميل QR
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
-  <script src="../js/database.js"></script>
-  <script src="../js/admin.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/supabase-config.js?v=10"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="../js/database.js?v=10"></script>
+  <script src="../js/admin.js?v=10"></script>
 </body>
 </html>

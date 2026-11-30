@@ -125,22 +125,27 @@ document.addEventListener("DOMContentLoaded", () => {
     return [year, month, day].join('-');
   }
 
-  // Default expiry date calculator
+  // Default expiry date & mode calculator
   function updateDefaultExpiry() {
     if (editShopMode.value === "true") return;
     const today = new Date();
+    const posCheckbox = document.getElementById("shopPosEnabled");
     if (shopSubscriptionPlan.value === "starter") {
       today.setDate(today.getDate() + 30);
       shopMaxProducts.value = 50;
+      if (posCheckbox) posCheckbox.checked = false;
     } else if (shopSubscriptionPlan.value === "pro") {
       today.setDate(today.getDate() + 30);
       shopMaxProducts.value = 200;
+      if (posCheckbox) posCheckbox.checked = false;
     } else if (shopSubscriptionPlan.value === "business") {
       today.setDate(today.getDate() + 365);
       shopMaxProducts.value = 9999;
+      if (posCheckbox) posCheckbox.checked = true;
     } else if (shopSubscriptionPlan.value === "trial") {
       today.setDate(today.getDate() + 7);
       shopMaxProducts.value = 10;
+      if (posCheckbox) posCheckbox.checked = false;
     }
     shopSubscriptionExpiry.value = formatDate(today);
   }
@@ -228,9 +233,13 @@ document.addEventListener("DOMContentLoaded", () => {
               <span class="meta-label">تاريخ الانتهاء:</span>
               <span class="meta-val" style="font-weight: 700; color: ${new Date(shop.subscription_expiry) < new Date() ? '#d9534f' : '#4cd964'}">${shop.subscription_expiry ? new Date(shop.subscription_expiry).toLocaleDateString('ar-EG') : 'غير محدد'}</span>
             </div>
+            <div class="meta-row">
+              <span class="meta-label">نظام التشغيل:</span>
+              <span class="meta-val" style="font-weight: 700; color: ${shop.pos_enabled === true || shop.pos_enabled === 'true' ? '#86efac' : '#d48a37'};">${shop.pos_enabled === true || shop.pos_enabled === 'true' ? 'منيو + كاشير (POS)' : 'منيو إلكتروني فقط'}</span>
+            </div>
             <div class="meta-row" style="margin-top: 5px; border-top: 1px dashed rgba(255,255,255,0.05); padding-top: 5px;">
               <span class="meta-label">لوحة التحكم:</span>
-              <span class="meta-val" style="color: #d48a37; font-size:12px;">user: ${shop.admin_username} | pass: ${shop.admin_password}</span>
+              <span class="meta-val" style="color: #d48a37; font-size:12px;">user: ${shop.admin_username}</span>
             </div>
           </div>
         </div>
@@ -297,7 +306,7 @@ document.addEventListener("DOMContentLoaded", () => {
     shopSecondaryColor.value = shop.secondary_color;
     shopFreeShipping.value = shop.free_shipping_limit;
     shopMaxProducts.value = shop.max_products_limit !== undefined && shop.max_products_limit !== null ? shop.max_products_limit : 50;
-    if (document.getElementById("shopPosEnabled")) document.getElementById("shopPosEnabled").checked = shop.pos_enabled !== false;
+    if (document.getElementById("shopPosEnabled")) document.getElementById("shopPosEnabled").checked = shop.pos_enabled === true || shop.pos_enabled === 'true';
     if (document.getElementById("shopMaxMainUsers")) document.getElementById("shopMaxMainUsers").value = shop.max_main_users || 1;
     if (document.getElementById("shopMaxSubUsers")) document.getElementById("shopMaxSubUsers").value = shop.max_sub_users !== undefined ? shop.max_sub_users : 3;
 

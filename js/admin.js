@@ -5,6 +5,8 @@ let filteredProducts = [];
 let searchQuery = "";
 let selectedCategory = "all";
 let activeShopSlug = "";
+let activeShopProfile = null;
+let activeSystemSettings = null;
 
 // Category Names Arabic mapping
 const CATEGORY_LABELS = {
@@ -108,25 +110,39 @@ async function checkAuth() {
   if (isAuthenticated()) {
     activeShopSlug = sessionStorage.getItem("tenant_admin_shop_id");
     
-    // Load shop branding
+    // Load shop branding & settings
     const shop = await getShopProfile(activeShopSlug);
     if (shop) {
       activeShopProfile = shop;
+      activeSystemSettings = await getShopSystemSettings(activeShopSlug);
+      const isPosEnabled = shop.pos_enabled === true || shop.pos_enabled === 'true';
       
       // Set admin document title
       document.title = `لوحة تحكم | ${shop.name}`;
       
+      // Toggle Clean Menu Mode vs Full POS Mode
+      if (isPosEnabled) {
+        document.body.classList.remove("menu-mode");
+      } else {
+        document.body.classList.add("menu-mode");
+      }
+
       // Update page labels
       document.getElementById("adminHeaderTitle").textContent = `لوحة إدارة | ${shop.name}`;
-      document.getElementById("adminHeaderSubtitle").textContent = shop.slogan || "لوحة تحكم المتجر وإدارة الأسعار والمخزن";
+      document.getElementById("adminHeaderSubtitle").textContent = shop.slogan || (isPosEnabled ? "لوحة تحكم المتجر والمبيعات والمخزن" : "لوحة إدارة المنيو الإلكتروني والمنتجات");
       document.getElementById("adminFooterShopName").textContent = shop.name;
+
+      const outLabel = document.getElementById("statOutOfStockLabel");
+      if (outLabel) {
+        outLabel.textContent = isPosEnabled ? "منتجات غير متوفرة / نفذت" : "منتجات غير متوفرة حالياً";
+      }
 
       // Manage POS Terminal button visibility based on Super Admin toggle
       const posBtn = document.getElementById("posTerminalMainBtn");
       if (posBtn) {
-        if (shop.pos_enabled === false || shop.pos_enabled === 'false') {
+        if (!isPosEnabled) {
           posBtn.style.opacity = "0.5";
-          posBtn.title = "ميزة POS غير مفعلة باشتراكك، تواصل مع إداره المنصة لترقيتها وتفعيلها";
+          posBtn.title = "ميزة POS غير مفعلة باشتراكك، تواصل مع إدارة المنصة لترقيتها وتفعيلها";
           posBtn.onclick = function() {
             showToast("عذراً، ميزة شاشة الكاشير (POS) غير مفعلة باشتراك هذا المتجر، تواصل مع إدارة المنصة لتفعيلها", "warning");
           };
@@ -256,11 +272,13 @@ async function handleAdminLogin(event) {
     let authenticated = false;
     let userRole = "owner";
     let userPermissions = "all";
+    let displayUserName = user;
 
     if (shop.admin_username === user && shop.admin_password === pass) {
       authenticated = true;
       userRole = "owner";
       userPermissions = "all";
+      displayUserName = shop.admin_username || shop.name;
     } else {
       // 2. Check Sub-Users / Cashiers Accounts
       const subUsers = shop.sub_users || [];
@@ -268,7 +286,9 @@ async function handleAdminLogin(event) {
       if (match) {
         authenticated = true;
         userRole = match.role || "cashier";
-        userPermissions = match.permissions ? JSON.stringify(match.permissions) : "{}";
+        displayUserName = match.full_name || match.username;
+        const resolvedPerms = match.permissions || getDefaultPermissionsForRole(userRole);
+        userPermissions = JSON.stringify(resolvedPerms);
       }
     }
 
@@ -279,11 +299,12 @@ async function handleAdminLogin(event) {
       sessionStorage.setItem("tenant_admin_auth", "true");
       sessionStorage.setItem("tenant_admin_shop_id", shopSlug);
       sessionStorage.setItem("tenant_user_role", userRole);
+      sessionStorage.setItem("tenant_user_name", displayUserName);
       sessionStorage.setItem("tenant_user_permissions", userPermissions);
       activeShopSlug = shopSlug;
       
       await checkAuth();
-      showToast(`تم تسجيل الدخول بنجاح! مرحباً بك (${userRole === 'cashier' ? 'الكاشير' : 'مدير المتجر'}).`);
+      showToast(`تم تسجيل الدخول بنجاح! مرحباً بك (${userRole === 'cashier' ? 'الكاشير' : userRole === 'manager' ? 'مدير الفرع' : userRole === 'accountant' ? 'المحاسب' : 'مدير المتجر'}).`);
     } else {
       // Record failed attempt
       attempts.count += 1;
@@ -311,6 +332,17 @@ function handleAdminLogout() {
   
   sessionStorage.removeItem("tenant_admin_auth");
   sessionStorage.removeItem("tenant_admin_shop_id");
+  sessionStorage.removeItem("tenant_user_role");
+  sessionStorage.removeItem("tenant_user_permissions");
+  sessionStorage.removeItem("tenant_user_name");
+  activeShopProfile = null;
+  activeSystemSettings = null;
+  window.currentSubUserPermissions = null;
+  document.body.classList.remove("menu-mode");
+  ["btnUsersMenu", "btnReportsMenu", "btnTreasuryMenu", "posTerminalMainBtn", "adminAddNewProductBtn", "customersMainBtn", "moneyTransfersMainBtn"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = "";
+  });
   checkAuth();
   showToast("تم تسجيل الخروج بنجاح.");
 }
@@ -352,7 +384,8 @@ function applyFiltersAndRender() {
   filteredProducts = products.filter(p => {
     const matchesCategory = selectedCategory === "all" || p.category === selectedCategory;
     const matchesSearch = p.name.toLowerCase().includes(searchQuery) || 
-                          (p.description && p.description.toLowerCase().includes(searchQuery));
+                          (p.description && p.description.toLowerCase().includes(searchQuery)) ||
+                          (p.barcode && String(p.barcode).toLowerCase().includes(searchQuery));
     return matchesCategory && matchesSearch;
   });
   
@@ -388,7 +421,7 @@ function renderAdminTable() {
     const qty = p.quantity !== undefined ? parseFloat(p.quantity) : 100;
     const minStock = parseFloat(p.min_stock) || 5;
     const costPrice = parseFloat(p.cost_price) || 0;
-    const barcodeStr = p.barcode || "200" + Math.floor(100000000 + Math.random() * 900000000);
+    const barcodeStr = p.barcode || "بدون باركود";
     const storeNameStr = p.store_name || "المخزن الرئيسي";
 
     let qtyBadgeHtml = "";
@@ -409,17 +442,17 @@ function renderAdminTable() {
           ${p.image_url ? `<img src="${p.image_url}" alt="${p.name}" style="width:38px; height:38px; object-fit:cover; border-radius:6px; border:1px solid #e2e8f0;">` : `<div style="width:38px; height:38px; background:var(--gray-200); border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--gray-500);"><i class="fa-solid fa-image"></i></div>`}
           <div>
             <strong style="color: var(--dark-color); font-size: 13px;">${p.name}</strong>
-            <div style="font-size: 10px; color: #64748b;"><i class="fa-solid fa-warehouse"></i> ${storeNameStr}</div>
+            <div class="pos-only-col" style="font-size: 10px; color: #64748b;"><i class="fa-solid fa-warehouse"></i> ${storeNameStr}</div>
           </div>
         </div>
       </td>
-      <td>
-        <code style="font-family: monospace; font-size: 11px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; color: #0284c7;">${barcodeStr}</code>
+      <td class="pos-only-col">
+        <code style="font-family: monospace; font-size: 11px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; color: ${p.barcode ? '#0284c7' : '#94a3b8'};">${barcodeStr}</code>
       </td>
-      <td style="text-align: center;">
+      <td class="pos-only-col" style="text-align: center;">
         ${qtyBadgeHtml}
       </td>
-      <td>
+      <td class="pos-only-col">
         <span style="font-size: 12px; color: #64748b;">${costPrice} ج</span>
       </td>
       <td>
@@ -433,7 +466,7 @@ function renderAdminTable() {
       </td>
       <td style="text-align: center;">
         <div style="display: flex; gap: 0.35rem; justify-content: center;">
-          <button class="btn btn-outline" style="padding: 0.35rem 0.5rem;" onclick="openBarcodeModal('${p.id}')" title="طباعة ملصق الباركود والأسعار">
+          <button class="btn btn-outline pos-only-btn" style="padding: 0.35rem 0.5rem;" onclick="openBarcodeModal('${p.id}')" title="طباعة ملصق الباركود والأسعار">
             <i class="fa-solid fa-barcode" style="color: #0284c7"></i>
           </button>
           <button class="btn btn-outline" style="padding: 0.35rem 0.5rem;" onclick="openProductModal('${p.id}')" title="تعديل">
@@ -563,7 +596,9 @@ async function saveProductForm(event) {
   
   const price = parseFloat(document.getElementById("prodPrice").value);
   const cost_price = parseFloat(document.getElementById("prodCostPrice").value) || 0;
-  const quantity = parseFloat(document.getElementById("prodQty").value) || 0;
+  const isPosActive = activeShopProfile && (activeShopProfile.pos_enabled === true || activeShopProfile.pos_enabled === 'true');
+  const rawQty = parseFloat(document.getElementById("prodQty").value);
+  const quantity = !isNaN(rawQty) ? rawQty : (isPosActive ? 0 : 100);
   const min_stock = parseFloat(document.getElementById("prodMinStock").value) || 5;
   const barcode = document.getElementById("prodBarcode").value.trim() || ("200" + Math.floor(100000000 + Math.random() * 900000000));
   const store_name = document.getElementById("prodStoreName").value || "المخزن الرئيسي";
@@ -628,6 +663,11 @@ async function saveProductForm(event) {
     name,
     category,
     price,
+    cost_price,
+    quantity,
+    min_stock,
+    barcode,
+    store_name,
     unit,
     image_url: image_url || null,
     description: description || null,
@@ -695,10 +735,18 @@ function exportData() {
     name: p.name,
     category: p.category,
     price: p.price,
+    cost_price: p.cost_price || 0,
+    quantity: p.quantity !== undefined ? p.quantity : 100,
+    min_stock: p.min_stock || 5,
+    barcode: p.barcode || "",
+    store_name: p.store_name || "المخزن الرئيسي",
     unit: p.unit,
     image_url: p.image_url || "",
     description: p.description || "",
-    available: p.available !== false
+    available: p.available !== false,
+    is_featured: p.is_featured === true || p.is_featured === 'true',
+    wholesale_qty: p.wholesale_qty || null,
+    wholesale_price: p.wholesale_price || null
   }));
 
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(formattedProducts, null, 2));
@@ -1246,12 +1294,20 @@ async function openSubscriptionModal() {
   if (!overlay) return;
 
   try {
-    const shop = await getShopProfile(activeShopSlug);
+    const shop = activeShopProfile || await getShopProfile(activeShopSlug);
     if (shop) {
       const subCompName = document.getElementById("subCompName");
       const subMobile = document.getElementById("subMobile");
-      if (subCompName) subCompName.textContent = shop.name || "بيت الهدايا والتوريدات";
-      if (subMobile) subMobile.textContent = shop.whatsapp_number ? `+${shop.whatsapp_number}` : "+201061936565";
+      const subOwner = document.getElementById("subOwner");
+      const subManager = document.getElementById("subManager");
+      const subNumber = document.getElementById("subNumber");
+      const subEmail = document.getElementById("subEmail");
+      if (subCompName) subCompName.textContent = shop.name || "-";
+      if (subMobile) subMobile.textContent = shop.whatsapp_number ? `+${shop.whatsapp_number}` : "-";
+      if (subOwner) subOwner.textContent = shop.name || "-";
+      if (subManager) subManager.textContent = shop.admin_username || "-";
+      if (subNumber) subNumber.textContent = shop.id || "-";
+      if (subEmail) subEmail.textContent = "عبر الواتساب الرسمي للمنصة";
     }
   } catch (err) {
     console.error("Error loading subscription modal info:", err);
@@ -1326,11 +1382,11 @@ async function updateBarcodePreview() {
     if (priceValEl) priceValEl.textContent = product.price;
     if (unitValEl) unitValEl.textContent = product.unit || "قطعة";
 
-    // Standard numeric/alphanumeric code for barcode
+    // Use saved product.barcode first, or generate a deterministic code on product change
     if (barcodeInput && (!barcodeInput.value || barcodeInput.dataset.prodId !== product.id)) {
-      // Create a deterministic numeric code if no SKU exists
+      const savedCode = product.barcode && String(product.barcode).trim();
       const cleanNum = product.id.replace(/[^0-9]/g, '');
-      const barcodeVal = "200" + (cleanNum ? cleanNum.padStart(9, '0').slice(-9) : "123456789");
+      const barcodeVal = savedCode || ("200" + (cleanNum ? cleanNum.padStart(9, '0').slice(-9) : "123456789"));
       barcodeInput.value = barcodeVal;
       barcodeInput.dataset.prodId = product.id;
     }
@@ -1430,6 +1486,8 @@ function printBarcodeStickersNow() {
   }
   stickersHtml += `</div>`;
 
+  const receiptContainer = document.getElementById("posReceiptPrintContainer");
+  if (receiptContainer) receiptContainer.innerHTML = "";
   const printContainer = document.getElementById("barcodePrintContainer");
   printContainer.innerHTML = stickersHtml;
 
@@ -1458,6 +1516,11 @@ function printBarcodeStickersNow() {
       }
     }
 
+    document.body.classList.remove("printing-pos");
+    document.body.classList.add("printing-barcode");
+    window.onafterprint = () => {
+      document.body.classList.remove("printing-barcode");
+    };
     // Trigger Print
     window.print();
   }, 150);
@@ -1470,9 +1533,30 @@ function printBarcodeStickersNow() {
 let posCart = [];
 let posSelectedCat = "all";
 
-function openPosTerminalModal() {
+async function openPosTerminalModal() {
   const overlay = document.getElementById("posTerminalModalOverlay");
   if (!overlay) return;
+
+  if (!activeSystemSettings && activeShopSlug) {
+    activeSystemSettings = await getShopSystemSettings(activeShopSlug);
+  }
+  if (typeof loadCustomersIntoUI === "function" && (!activeCustomers || activeCustomers.length === 0)) {
+    await loadCustomersIntoUI();
+  }
+
+  // Sync VAT checkbox and percentage label from system settings
+  const vatCfg = activeSystemSettings?.taxes_einvoicing;
+  const vatCheckbox = document.getElementById("posVatActive");
+  if (vatCheckbox && vatCfg) {
+    vatCheckbox.checked = vatCfg.auto_add_sell1 === true;
+  }
+  const vatPct = vatCfg?.vat_pct1 !== undefined ? parseFloat(vatCfg.vat_pct1) : 14;
+  if (vatCheckbox && vatCheckbox.parentElement) {
+    const labelText = vatCheckbox.parentElement.childNodes[1];
+    if (labelText && labelText.nodeType === 3) {
+      labelText.textContent = ` إضافة ${vatCfg?.vat_name1 || 'ضريبة القيمة المضافة'} (${vatPct}% VAT)`;
+    }
+  }
   
   posCart = [];
   posSelectedCat = "all";
@@ -1546,22 +1630,34 @@ function renderPosProductsGrid(cat) {
   }).join("");
 }
 
-function addToPosCart(productId) {
+function isNegativeStockAllowed() {
+  const role = sessionStorage.getItem("tenant_user_role");
+  if (role === "owner") return true;
+  return window.currentSubUserPermissions?.inventory?.negative_sale === true;
+}
+
+function addToPosCart(productId, customQty = 1) {
   const product = products.find(p => p.id === productId);
   if (!product) return;
 
   const stockQty = product.quantity !== undefined ? parseFloat(product.quantity) : 100;
+  const allowNegative = isNegativeStockAllowed();
+  const addQty = parseFloat(customQty) || 1;
   
   const existing = posCart.find(item => item.id === productId);
   if (existing) {
-    if (existing.qty + 1 > stockQty) {
+    if (!allowNegative && existing.qty + addQty > stockQty) {
       showToast(`عذراً، الكمية المطلوبة تجاوزت المتاح بالرصيد بالمخزن الرئيسي (${stockQty})`, "warning");
       return;
     }
-    existing.qty += 1;
+    existing.qty = Math.round((existing.qty + addQty) * 1000) / 1000;
   } else {
-    if (stockQty <= 0) {
+    if (!allowNegative && stockQty <= 0) {
       showToast("عذراً، هذا المنتج نفذت كميته بالكامل بالمخزن الرئيسي", "danger");
+      return;
+    }
+    if (!allowNegative && addQty > stockQty) {
+      showToast(`عذراً، الكمية المطلوبة (${addQty}) أكبر من المتاح بالمخزن (${stockQty})`, "warning");
       return;
     }
     posCart.push({
@@ -1569,7 +1665,7 @@ function addToPosCart(productId) {
       name: product.name,
       price: parseFloat(product.price),
       unit: product.unit || '',
-      qty: 1
+      qty: Math.round(addQty * 1000) / 1000
     });
   }
 
@@ -1584,12 +1680,12 @@ function updatePosCartQty(productId, delta) {
   const product = products.find(p => p.id === productId);
   const stockQty = product ? (product.quantity !== undefined ? parseFloat(product.quantity) : 100) : 999;
 
-  if (item.qty + delta > stockQty) {
+  if (!isNegativeStockAllowed() && item.qty + delta > stockQty) {
     showToast(`المتاح بالمخزن الرئيسي فقط هو ${stockQty}`, "warning");
     return;
   }
 
-  item.qty += delta;
+  item.qty = Math.round((item.qty + delta) * 1000) / 1000;
   if (item.qty <= 0) {
     removePosCartItem(productId);
     return;
@@ -1658,10 +1754,12 @@ function calculatePosTotals() {
     }
   }
 
+  const vatCfg = activeSystemSettings?.taxes_einvoicing;
+  const vatPct = vatCfg?.vat_pct1 !== undefined ? parseFloat(vatCfg.vat_pct1) : 14;
   const isVatActive = document.getElementById("posVatActive")?.checked;
   const discountVal = subTotal * (discountPct / 100);
   const afterDiscount = Math.max(0, subTotal - discountVal);
-  const vatVal = isVatActive ? (afterDiscount * 0.14) : 0;
+  const vatVal = isVatActive ? (afterDiscount * (vatPct / 100)) : 0;
   const finalTotal = afterDiscount + vatVal;
 
   if (document.getElementById("posSubTotalVal")) document.getElementById("posSubTotalVal").textContent = `${subTotal.toFixed(2)} ج`;
@@ -1680,90 +1778,109 @@ function triggerPosBarcodeAdd() {
   const input = document.getElementById("posBarcodeScanInput");
   if (!input || !input.value.trim()) return;
 
-  const query = input.value.trim().toLowerCase();
+  const rawQuery = input.value.trim();
+  const query = rawQuery.toLowerCase();
   
-  // Match barcode or product name
-  const match = products.find(p => p.barcode === query || p.name.toLowerCase().includes(query));
+  // 1. Check electronic scale barcode if enabled
+  const scaleCfg = activeSystemSettings?.scale_barcode;
+  if (scaleCfg?.enable_scale_barcode && scaleCfg.scale_prefix && rawQuery.startsWith(scaleCfg.scale_prefix)) {
+    const totalLen = parseInt(scaleCfg.total_barcode_digits) || 13;
+    const codeLen = parseInt(scaleCfg.item_code_digits) || 5;
+    const weightLen = parseInt(scaleCfg.weight_digits) || 5;
+    if (rawQuery.length >= scaleCfg.scale_prefix.length + codeLen + weightLen && rawQuery.length <= totalLen + 1) {
+      const prefixLen = scaleCfg.scale_prefix.length;
+      const itemCode = rawQuery.slice(prefixLen, prefixLen + codeLen);
+      const weightRaw = parseInt(rawQuery.slice(prefixLen + codeLen, prefixLen + codeLen + weightLen), 10);
+      const weightKg = !isNaN(weightRaw) && weightRaw > 0 ? weightRaw / 1000 : 1;
+      const scaleMatch = products.find(p => p.barcode && (p.barcode === itemCode || p.barcode.endsWith(itemCode)));
+      if (scaleMatch) {
+        addToPosCart(scaleMatch.id, weightKg);
+        input.value = "";
+        showToast(`تمت إضافة "${scaleMatch.name}" (${weightKg} كجم) من باركود الميزان`);
+        return;
+      }
+    }
+  }
+
+  // 2. Match exact barcode (case-insensitive) or product name
+  const match = products.find(p => (p.barcode && String(p.barcode).toLowerCase() === query))
+             || products.find(p => p.name.toLowerCase().includes(query));
   
   if (match) {
-    addToPosCart(match.id);
+    addToPosCart(match.id, 1);
     input.value = "";
     showToast(`تمت إضافة "${match.name}" لسلة الفاتورة`);
   } else {
-    showToast(`عذراً، لم يتم العثور على صنف بالباركود أو الاسم: ${query}`, "warning");
+    showToast(`عذراً، لم يتم العثور على صنف بالباركود أو الاسم: ${rawQuery}`, "warning");
   }
 }
 
-// Complete Order, Deduct Inventory Stock, and Print POS Receipt
+// Complete Order, Save Invoice First, Deduct Inventory Stock, and Print POS Receipt
 async function completePosOrderAndPrint() {
   if (posCart.length === 0) {
     showToast("سلة الفاتورة فارغة!", "danger");
     return;
   }
 
-  const shopNameText = document.getElementById("adminFooterShopName")?.textContent || "متجر MenuEgy";
+  const role = sessionStorage.getItem("tenant_user_role");
+  const perms = window.currentSubUserPermissions;
+  const shopNameText = activeShopProfile?.name || document.getElementById("adminFooterShopName")?.textContent || "متجر MenuEgy";
   const paymentMethod = document.getElementById("posPaymentMethod")?.value || "cash";
-  const customerId = document.getElementById("posCustomerSelect")?.value;
-  const paymentMethodText = paymentMethod === "cash" ? "نقداً (كاش)" : paymentMethod === "card" ? "بطاقة إلكترونية" : paymentMethod === "credit" ? "حساب آجل" : "تقسيط";
+  const customerSelect = document.getElementById("posCustomerSelect");
+  const customerId = customerSelect?.value;
+  const customerNameText = customerSelect?.options[customerSelect.selectedIndex]?.text || "عميل نقدي";
+  const paymentMethodText = paymentMethod === "cash" ? "نقداً (كاش)" : paymentMethod === "card" ? "بطاقة إلكترونية" : "حساب آجل";
+
+  if (paymentMethod === "credit") {
+    if (role !== "owner" && perms?.invoices?.credit_sales === false) {
+      showToast("غير مصرح لك بالبيع الآجل!", "danger");
+      return;
+    }
+    if (!customerId || customerId === "cash" || customerId === "credit" || customerId === "vip") {
+      showToast("يجب اختيار عميل مسجل من القائمة لإضافة الحساب الآجل!", "warning");
+      return;
+    }
+  }
 
   const subTotal = posCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
   const discountPct = parseFloat(document.getElementById("posDiscountPct")?.value) || 0;
+  const vatCfg = activeSystemSettings?.taxes_einvoicing;
+  const vatPct = vatCfg?.vat_pct1 !== undefined ? parseFloat(vatCfg.vat_pct1) : 14;
   const isVatActive = document.getElementById("posVatActive")?.checked;
   const discountVal = subTotal * (discountPct / 100);
   const afterDiscount = Math.max(0, subTotal - discountVal);
-  const vatVal = isVatActive ? (afterDiscount * 0.14) : 0;
+  const vatVal = isVatActive ? (afterDiscount * (vatPct / 100)) : 0;
   const finalTotal = afterDiscount + vatVal;
-
-  if (paymentMethod === "credit" && (!customerId || customerId === "cash")) {
-    showToast("يجب اختيار العميل المسجل لإضافة الحساب الآجل!", "warning");
-    return;
-  }
 
   const user = sessionStorage.getItem("tenant_user_name") || "Cashier";
   const now = new Date();
   const invoiceNum = "INV-" + Math.floor(100000 + Math.random() * 900000);
   const dateStr = now.toLocaleDateString("ar-EG") + " " + now.toLocaleTimeString("ar-EG");
 
-  // If Credit, process charge first to ensure limits
-  if (paymentMethod === "credit") {
-    const res = await processCustomerCharge(activeShopSlug, customerId, finalTotal, invoiceNum, user);
-    if (!res.success) {
-      if (res.reason === "limit_exceeded") {
-        alert("لا يمكن الإتمام! هذا العميل تجاوز الحد الائتماني المسموح له.");
-      } else {
-        showToast("خطأ في تسجيل المديونية", "danger");
-      }
-      return;
-    }
-  }
-
-  // 1. Deduct Stock Quantity from DB & Local State and Build Invoice Items
-  const invoiceItemsArr = [];
-  for (const cartItem of posCart) {
-    const pIndex = products.findIndex(p => p.id === cartItem.id);
-    let costPrice = 0;
-    
-    if (pIndex !== -1) {
-      costPrice = parseFloat(products[pIndex].cost_price) || 0;
-      const currentQty = products[pIndex].quantity !== undefined ? parseFloat(products[pIndex].quantity) : 100;
-      const newQty = Math.max(0, currentQty - cartItem.qty);
-      products[pIndex].quantity = newQty;
-      
-      // Save updated product stock to Supabase DB
-      await saveShopProduct(products[pIndex]);
-    }
-    
-    invoiceItemsArr.push({
+  // Build Invoice Items first (without mutating local stock until DB save succeeds)
+  const invoiceItemsArr = posCart.map(cartItem => {
+    const prod = products.find(p => p.id === cartItem.id);
+    const costPrice = prod ? (parseFloat(prod.cost_price) || 0) : 0;
+    return {
       product_id: cartItem.id,
       product_name: cartItem.name,
       qty: cartItem.qty,
       cost_price: costPrice,
       sale_price: cartItem.price,
       total_price: cartItem.qty * cartItem.price
-    });
+    };
+  });
+
+  // 1. Validate credit limit BEFORE saving invoice if paying on credit
+  if (paymentMethod === "credit") {
+    const cust = activeCustomers.find(c => c.id === customerId);
+    if (cust && parseFloat(cust.credit_limit) > 0 && (parseFloat(cust.total_debt) + finalTotal > parseFloat(cust.credit_limit))) {
+      alert("لا يمكن الإتمام! هذا العميل سيتجاوز الحد الائتماني المسموح له.");
+      return;
+    }
   }
-  
-  // Save Invoice Header to DB
+
+  // 2. Save Invoice Header & Items FIRST
   const invoiceHeader = {
     shop_id: activeShopSlug,
     invoice_num: invoiceNum,
@@ -1776,21 +1893,53 @@ async function completePosOrderAndPrint() {
     user_id: user
   };
   
-  await saveInvoiceData(invoiceHeader, invoiceItemsArr);
+  const invoiceSaved = await saveInvoiceData(invoiceHeader, invoiceItemsArr);
+  if (!invoiceSaved) {
+    showToast("فشل حفظ الفاتورة في قاعدة البيانات! تأكد من تشغيل ملف supabase_migrations.sql والاتصال بالإنترنت.", "danger");
+    return;
+  }
+
+  // 3. Process Customer Credit Charge if payment is credit
+  if (paymentMethod === "credit") {
+    const res = await processCustomerCharge(activeShopSlug, customerId, finalTotal, invoiceNum, user);
+    if (!res.success) {
+      showToast(res.reason === "limit_exceeded" ? "تجاوز العميل الحد الائتماني!" : "تنبيه: تم حفظ الفاتورة لكن فشل تسجيل المديونية على العميل.", "danger");
+    } else if (typeof loadCustomersIntoUI === "function") {
+      await loadCustomersIntoUI();
+    }
+  }
+
+  // 4. Deduct Stock Quantity from DB & Local State
+  const allowNegative = isNegativeStockAllowed();
+  for (const cartItem of posCart) {
+    const pIndex = products.findIndex(p => p.id === cartItem.id);
+    if (pIndex !== -1) {
+      const currentQty = products[pIndex].quantity !== undefined ? parseFloat(products[pIndex].quantity) : 100;
+      const newQty = allowNegative ? (currentQty - cartItem.qty) : Math.max(0, currentQty - cartItem.qty);
+      products[pIndex].quantity = Math.round(newQty * 1000) / 1000;
+      await saveShopProduct(products[pIndex]);
+    }
+  }
+
+  // 5. Add to Treasury if payment is cash
+  if (paymentMethod === "cash" && finalTotal > 0) {
+    await addTreasuryTransaction(activeShopSlug, "income", finalTotal, "مبيعات نقدية POS", `فاتورة رقم ${invoiceNum}`, user);
+  }
 
   // Update Admin Stats & Table
   updateStats();
   applyFiltersAndRender();
 
-  // 2. Build POS Receipt HTML
-  let receiptHtml = `
-    <div class="pos-receipt-box">
+  // 6. Build POS Receipt HTML
+  const copies = parseInt(activeSystemSettings?.general?.invoice_print_copies) || 1;
+  const singleReceiptHtml = `
+    <div class="pos-receipt-box" style="page-break-after: always;">
       <header>
         <h2 style="margin:0 0 3px 0; font-size:14pt; font-weight:bold;">${shopNameText}</h2>
         <div style="font-size:8pt;">منصة المتاجر والمنيو الإلكتروني الذكي</div>
         <div style="font-size:8pt; margin-top:2mm;">رقم الفاتورة: <strong>${invoiceNum}</strong></div>
-        <div style="font-size:7pt; color:#444;">التاريخ: ${dateStr}</div>
-        <div style="font-size:8pt; font-weight:bold; margin-top:1mm;">طريقة الدفع: ${paymentMethodText}</div>
+        <div style="font-size:7pt; color:#444;">التاريخ: ${dateStr} | الكاشير: ${user}</div>
+        <div style="font-size:8pt; font-weight:bold; margin-top:1mm;">طريقة الدفع: ${paymentMethodText} ${paymentMethod === 'credit' ? `(${customerNameText})` : ''}</div>
       </header>
 
       <table class="pos-receipt-table">
@@ -1827,7 +1976,7 @@ async function completePosOrderAndPrint() {
         ` : ''}
         ${isVatActive ? `
           <div style="display:flex; justify-content:space-between;">
-            <span>ضريبة القيمة المضافة (14% VAT):</span>
+            <span>${vatCfg?.vat_name1 || 'ضريبة القيمة المضافة'} (${vatPct}% VAT):</span>
             <span>${vatVal.toFixed(2)} ج</span>
           </div>
         ` : ''}
@@ -1844,23 +1993,25 @@ async function completePosOrderAndPrint() {
     </div>
   `;
 
+  const barcodeContainer = document.getElementById("barcodePrintContainer");
+  if (barcodeContainer) barcodeContainer.innerHTML = "";
   const receiptContainer = document.getElementById("posReceiptPrintContainer");
   if (receiptContainer) {
-    receiptContainer.innerHTML = receiptHtml;
-  }
-  
-  // 3. Add to Treasury if payment is cash
-  if (paymentMethod === "cash" && finalTotal > 0) {
-    await addTreasuryTransaction(activeShopSlug, "income", finalTotal, "مبيعات نقدية POS", `فاتورة رقم ${invoiceNum}`, user);
+    receiptContainer.innerHTML = Array.from({ length: copies }, () => singleReceiptHtml).join("");
   }
 
-  showToast(`تم حفظ الفاتورة بنجاح! وخصم الكميات من المخزن الرئيسي.`);
+  showToast(`تم حفظ الفاتورة (${invoiceNum}) بنجاح! وخصم الكميات من المخزن.`);
   
   // Reset Cart & Close Modal
   posCart = [];
   closePosTerminalModal();
 
-  // Trigger Print
+  // Trigger Print exclusively for POS receipt
+  document.body.classList.remove("printing-barcode");
+  document.body.classList.add("printing-pos");
+  window.onafterprint = () => {
+    document.body.classList.remove("printing-pos");
+  };
   setTimeout(() => {
     window.print();
   }, 100);
@@ -1871,7 +2022,37 @@ async function completePosOrderAndPrint() {
 /* SHOP SUB-USERS & CASHIERS MANAGEMENT SYSTEM */
 /* ==================================================== */
 
-let activeShopProfile = null;
+function getDefaultPermissionsForRole(role) {
+  if (role === "manager") {
+    return {
+      general: { admin_app: false, backup_create: true, backup_restore: false, active_user: true },
+      invoices: { view_sales: true, sales_new: true, sales_edit: true, sales_delete: false, discount: true, max_discount: 25, view_profit: true, credit_sales: true, view_purchases: true },
+      inventory: { view_items: true, item_new: true, item_edit: true, item_delete: false, view_cost: true, negative_sale: false, print_barcode: true },
+      accounts: { view: true, new: true, edit: true, balance: true, statement: true },
+      treasury: { view_receipts: true, receipt_new: true, view_expenses: true, expense_new: true, view_flow: true, transfer: true, close_shift: true },
+      advanced_reports: { advanced_reports_access: true, sales_analysis_report: true }
+    };
+  }
+  if (role === "accountant") {
+    return {
+      general: { admin_app: false, backup_create: true, backup_restore: false, active_user: true },
+      invoices: { view_sales: true, sales_new: false, discount: false, max_discount: 0, view_profit: true, credit_sales: false, view_purchases: true },
+      inventory: { view_items: true, item_new: false, item_edit: false, item_delete: false, view_cost: true, negative_sale: false, print_barcode: false },
+      accounts: { view: true, new: true, edit: true, balance: true, statement: true },
+      treasury: { view_receipts: true, receipt_new: true, view_expenses: true, expense_new: true, view_flow: true, transfer: true, close_shift: true },
+      advanced_reports: { advanced_reports_access: true, daily_flow_report: true, sales_analysis_report: true }
+    };
+  }
+  // Default: cashier
+  return {
+    general: { admin_app: false, backup_create: false, backup_restore: false, active_user: true },
+    invoices: { view_sales: true, sales_new: true, sales_edit: false, sales_delete: false, discount: true, max_discount: 10, view_profit: false, credit_sales: true, view_purchases: false },
+    inventory: { view_items: true, item_new: false, item_edit: false, item_delete: false, view_cost: false, negative_sale: false, print_barcode: true },
+    accounts: { view: true, new: false, edit: false, balance: true, statement: true },
+    treasury: { view_receipts: true, receipt_new: false, view_expenses: true, expense_new: true, view_flow: true, transfer: true, close_shift: true },
+    advanced_reports: { advanced_reports_access: false }
+  };
+}
 
 async function openShopUsersModal() {
   const overlay = document.getElementById("shopUsersModalOverlay");
@@ -1975,6 +2156,7 @@ async function saveSubUserForm(event) {
     password,
     full_name,
     role,
+    permissions: getDefaultPermissionsForRole(role),
     created_at: new Date().toISOString()
   };
 
@@ -2127,7 +2309,7 @@ function applyUserPermissions() {
       hideEl("btnReportsMenu");
     }
     
-    if (!perms.treasury || perms.treasury.view_receipts === false && perms.treasury.view_expenses === false && perms.treasury.view_flow === false) {
+    if (!perms.treasury || (perms.treasury.view_receipts === false && perms.treasury.view_expenses === false && perms.treasury.view_flow === false)) {
       hideEl("btnTreasuryMenu");
     }
     
@@ -2139,13 +2321,21 @@ function applyUserPermissions() {
       hideEl("posTerminalMainBtn");
     }
 
+    if (!perms.accounts || perms.accounts.view === false) {
+      hideEl("customersMainBtn");
+    }
+
+    if (!perms.treasury || perms.treasury.transfer === false) {
+      hideEl("moneyTransfersMainBtn");
+    }
+
     // Additional specific UI elements inside the POS itself
-    // E.g. Add product button in admin table
     if (!perms.inventory || perms.inventory.item_new === false) {
       hideEl("adminAddNewProductBtn");
     }
-    
-    // Save the parsed permissions object globally for POS checks
+    if (!perms.inventory || perms.inventory.print_barcode === false) {
+      hideEl("btnBarcodeStickers");
+    }
 
     // Specific POS actions
     if (!perms.invoices || perms.invoices.discount === false) {
@@ -2200,9 +2390,8 @@ async function updateTreasuryBalanceDisplay() {
   }
   if (document.getElementById("shiftExpectedBalance")) {
     document.getElementById("shiftExpectedBalance").textContent = formatted;
-    // Auto populate actual to match expected by default to save time, can be overridden
     const actualInput = document.getElementById("shiftActualBalance");
-    if (actualInput && !actualInput.value) {
+    if (actualInput) {
       actualInput.value = balance.toFixed(2);
       calculateShiftVariance();
     }
@@ -2388,7 +2577,7 @@ async function loadWalletsIntoUI() {
           <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${w.network.toUpperCase()}</td>
           <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: #0284c7;">${parseFloat(w.electronic_balance).toFixed(2)} ج</td>
           <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">
-             <button onclick="promptChargeWallet('${w.id}', '${w.wallet_name}')" class="btn" style="background:#16a34a; color:#fff; padding:4px 8px; font-size:0.8rem; border-radius:4px;"><i class="fa-solid fa-bolt"></i> شحن الرصيد</button>
+             <button onclick="promptChargeWallet('${w.id}')" class="btn" style="background:#16a34a; color:#fff; padding:4px 8px; font-size:0.8rem; border-radius:4px;"><i class="fa-solid fa-bolt"></i> شحن الرصيد</button>
           </td>
         </tr>
       `).join('');
@@ -2414,7 +2603,9 @@ async function createNewWallet() {
   }
 }
 
-async function promptChargeWallet(id, name) {
+async function promptChargeWallet(id) {
+  const wallet = activeWallets.find(w => w.id === id);
+  const name = wallet ? wallet.wallet_name : "";
   const amt = prompt(`أدخل المبلغ المراد شحنه (إيداع إلكتروني) للمحفظة: ${name}`);
   if (!amt) return;
   const parsed = parseFloat(amt);
@@ -2607,8 +2798,8 @@ async function loadCustomersIntoUI() {
           <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${c.customer_type}</td>
           <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: ${parseFloat(c.total_debt) > 0 ? '#dc2626' : '#16a34a'};">${parseFloat(c.total_debt).toFixed(2)} ج</td>
           <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">
-             <button onclick="promptCustomerPayment('${c.id}', '${c.name}', ${c.total_debt})" class="btn" style="background:#16a34a; color:#fff; padding:4px 8px; font-size:0.8rem; border-radius:4px;"><i class="fa-solid fa-hand-holding-dollar"></i> تحصيل دفعة</button>
-             <button onclick="viewCustomerLedger('${c.id}', '${c.name}')" class="btn" style="background:#0ea5e9; color:#fff; padding:4px 8px; font-size:0.8rem; border-radius:4px; margin-right: 5px;"><i class="fa-solid fa-file-invoice"></i> كشف حساب</button>
+             <button onclick="promptCustomerPayment('${c.id}')" class="btn" style="background:#16a34a; color:#fff; padding:4px 8px; font-size:0.8rem; border-radius:4px;"><i class="fa-solid fa-hand-holding-dollar"></i> تحصيل دفعة</button>
+             <button onclick="viewCustomerLedger('${c.id}')" class="btn" style="background:#0ea5e9; color:#fff; padding:4px 8px; font-size:0.8rem; border-radius:4px; margin-right: 5px;"><i class="fa-solid fa-file-invoice"></i> كشف حساب</button>
           </td>
         </tr>
       `).join('');
@@ -2644,12 +2835,16 @@ async function createNewCustomer() {
   }
 }
 
-async function promptCustomerPayment(id, name, currentDebt) {
+async function promptCustomerPayment(id) {
+  const cust = activeCustomers.find(c => c.id === id);
+  if (!cust) return;
+  const name = cust.name;
+  const currentDebt = parseFloat(cust.total_debt) || 0;
   if (currentDebt <= 0) {
     alert("هذا العميل ليس عليه أي مديونيات متأخرة.");
     return;
   }
-  const amt = prompt(`العميل: ${name}\nإجمالي المديونية: ${parseFloat(currentDebt).toFixed(2)}\nأدخل المبلغ المراد تحصيله (سداد نقدي):`);
+  const amt = prompt(`العميل: ${name}\nإجمالي المديونية: ${currentDebt.toFixed(2)}\nأدخل المبلغ المراد تحصيله (سداد نقدي):`);
   if (!amt) return;
   const parsed = parseFloat(amt);
   if (isNaN(parsed) || parsed <= 0) return showToast("مبلغ غير صحيح", "warning");
@@ -2670,7 +2865,9 @@ async function promptCustomerPayment(id, name, currentDebt) {
   }
 }
 
-async function viewCustomerLedger(id, name) {
+async function viewCustomerLedger(id) {
+  const cust = activeCustomers.find(c => c.id === id);
+  const name = cust ? cust.name : "-";
   document.getElementById("ledgerCustomerName").textContent = name;
   const tbody = document.getElementById("ledgerTableBody");
   tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">جاري التحميل...</td></tr>';
@@ -2699,4 +2896,47 @@ async function viewCustomerLedger(id, name) {
       </tr>
     `;
   }).join("");
+}
+
+// ==========================================
+// MENU QR CODE SHARE & PRINT MODAL
+// ==========================================
+
+function getMenuShareUrl() {
+  return new URL(`../index.html?s=${encodeURIComponent(activeShopSlug)}`, window.location.href).href;
+}
+
+function openMenuQrModal() {
+  const overlay = document.getElementById("menuQrModalOverlay");
+  if (!overlay) return;
+
+  const menuUrl = getMenuShareUrl();
+  const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(menuUrl)}`;
+
+  const shopNameEl = document.getElementById("menuQrShopName");
+  const qrImgEl = document.getElementById("menuQrImg");
+  const urlTextEl = document.getElementById("menuQrUrlText");
+  const dlBtn = document.getElementById("menuQrDownloadBtn");
+
+  if (shopNameEl) shopNameEl.textContent = activeShopProfile?.name || "منيو المتجر";
+  if (qrImgEl) qrImgEl.src = qrImgUrl;
+  if (urlTextEl) urlTextEl.textContent = menuUrl;
+  if (dlBtn) dlBtn.href = qrImgUrl;
+
+  overlay.classList.add("open");
+}
+
+function closeMenuQrModal() {
+  const overlay = document.getElementById("menuQrModalOverlay");
+  if (overlay) overlay.classList.remove("open");
+}
+
+async function copyMenuShareLink() {
+  const url = getMenuShareUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast("تم نسخ رابط المنيو بنجاح!");
+  } catch (e) {
+    prompt("انسخ رابط المنيو:", url);
+  }
 }

@@ -226,11 +226,11 @@ async function initTenantStorefront(slug) {
   document.getElementById("footerStoreSloganBadge").textContent = `"${shop.slogan || 'شعارنا رضاكم دائماً'}"`;
   
   // Setup footer contacts
-  const cleanPhone = shop.whatsapp_number.replace(/[^0-9]/g, "");
-  document.getElementById("footerPhoneCall").href = `tel:${cleanPhone}`;
-  document.getElementById("footerPhoneText").textContent = `اتصل بنا: ${cleanPhone}`;
-  document.getElementById("footerWhatsappChat").href = `https://wa.me/${cleanPhone}`;
-  document.getElementById("footerWhatsappText").textContent = `واتساب: ${cleanPhone}`;
+  const cleanPhone = (shop.whatsapp_number || "").replace(/[^0-9]/g, "");
+  document.getElementById("footerPhoneCall").href = cleanPhone ? `tel:${cleanPhone}` : "#";
+  document.getElementById("footerPhoneText").textContent = cleanPhone ? `اتصل بنا: ${cleanPhone}` : "اتصل بنا";
+  document.getElementById("footerWhatsappChat").href = cleanPhone ? `https://wa.me/${cleanPhone}` : "#";
+  document.getElementById("footerWhatsappText").textContent = cleanPhone ? `واتساب: ${cleanPhone}` : "واتساب";
 
   // Toggle View layouts
   document.getElementById("platformDirectory").style.display = "none";
@@ -400,6 +400,11 @@ function toggleCart(isOpen) {
 function addToCart(productId) {
   const product = products.find(p => p.id === productId);
   if (!product || product.available === false) return;
+  const stockQty = product.quantity !== undefined ? parseFloat(product.quantity) : 100;
+  if (stockQty <= 0) {
+    showToast("عذراً، هذا المنتج نفذت كميته حالياً.", "danger");
+    return;
+  }
   
   const cartItem = cart.find(item => item.product.id === productId);
   
@@ -535,7 +540,7 @@ function updateCartUI() {
 
 // Manage shipping price display
 function calculateShippingPrice() {
-  const subtotal = cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+  const subtotal = getCartSubtotal();
   const citySelect = document.getElementById("custCity");
   const shippingText = document.getElementById("cartShipping");
   const totalText = document.getElementById("cartTotal");
@@ -632,7 +637,7 @@ function handleCheckout(event) {
     shippingCost = 100;
   }
   
-  const subtotal = cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+  const subtotal = getCartSubtotal();
   if (subtotal >= activeFreeShippingLimit) {
     shippingCost = 0;
   }
@@ -644,8 +649,17 @@ function handleCheckout(event) {
   message += `---------------------------------\n`;
   
   cart.forEach((item, index) => {
-    const itemTotal = item.product.price * item.quantity;
-    message += `${index + 1}. *${item.product.name}* (${item.product.price}ج) × ${item.quantity} = *${itemTotal}ج*\n`;
+    let itemTotal = item.product.price * item.quantity;
+    let wholesaleNote = "";
+    const wQty = parseFloat(item.product.wholesale_qty);
+    const wPrice = parseFloat(item.product.wholesale_price);
+    if (wQty > 0 && wPrice > 0 && item.quantity >= wQty) {
+      const bundles = Math.floor(item.quantity / wQty);
+      const remainder = item.quantity % wQty;
+      itemTotal = (bundles * wPrice) + (remainder * item.product.price);
+      wholesaleNote = " _(شامل عرض الجملة)_";
+    }
+    message += `${index + 1}. *${item.product.name}* (${item.product.price}ج) × ${item.quantity} = *${itemTotal}ج*${wholesaleNote}\n`;
   });
   
   message += `---------------------------------\n`;
