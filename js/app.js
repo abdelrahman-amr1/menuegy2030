@@ -21,19 +21,7 @@ const CATEGORY_NAMES = {
   herbs: "الأعشاب الطبيعية",
   oils: "الزيوت الخام",
   incense: "البخور المشكل",
-  famous: "الأشهر في أسوان",
-  "اللحوم والدواجن": "اللحوم والدواجن",
-  "الأسماك والمدخن": "الأسماك والمدخن",
-  "اللحوم الباردة": "اللحوم الباردة",
-  "الأجبان والدهون": "الأجبان والدهون",
-  "المخبوزات والعجائن": "المخبوزات والعجائن",
-  "البهارات والصلصات": "البهارات والصلصات",
-  meat_poultry: "اللحوم والدواجن",
-  seafood_smoked: "الأسماك والمدخن",
-  cold_cuts: "اللحوم الباردة",
-  cheese_fats: "الأجبان والدهون",
-  bakery_dough: "المخبوزات والعجائن",
-  spices_sauces: "البهارات والصلصات"
+  famous: "الأشهر في أسوان"
 };
 
 // Category Icons mapping
@@ -43,19 +31,7 @@ const CATEGORY_ICONS = {
   herbs: "🌿",
   oils: "🧴",
   incense: "💨",
-  famous: "✨",
-  "اللحوم والدواجن": "🍖",
-  "الأسماك والمدخن": "🐟",
-  "اللحوم الباردة": "🥪",
-  "الأجبان والدهون": "🧀",
-  "المخبوزات والعجائن": "🥟",
-  "البهارات والصلصات": "🌶️",
-  meat_poultry: "🍖",
-  seafood_smoked: "🐟",
-  cold_cuts: "🥪",
-  cheese_fats: "🧀",
-  bakery_dough: "🥟",
-  spices_sauces: "🌶️"
+  famous: "✨"
 };
 
 // Initialize Application
@@ -307,8 +283,7 @@ function renderProducts() {
   }
   
   filtered.forEach(p => {
-    const qty = p.quantity !== undefined ? parseFloat(p.quantity) : 100;
-    const isAvailable = p.available !== false && qty > 0;
+    const isAvailable = p.available !== false;
     const icon = CATEGORY_ICONS[p.category] || "📦";
     
     const card = document.createElement("div");
@@ -330,7 +305,7 @@ function renderProducts() {
       <span class="product-category-badge">${CATEGORY_NAMES[p.category] || p.category}</span>
       <div class="product-image-container" onclick="openOfferDetails('${p.id}')" style="cursor: pointer;">
         ${imageContainerContent}
-        ${!isAvailable ? `<div class="out-of-stock-overlay">${qty <= 0 ? 'نفدت الكمية من المخزن' : 'غير متوفر حالياً'}</div>` : ''}
+        ${!isAvailable ? '<div class="out-of-stock-overlay">غير متوفر حالياً</div>' : ''}
       </div>
       <div class="product-details">
         <h3 class="product-title" onclick="openOfferDetails('${p.id}')" style="cursor: pointer;">${p.name}</h3>
@@ -348,7 +323,7 @@ function renderProducts() {
             </button>
           ` : `
             <button class="add-to-cart-btn" disabled style="background: var(--gray-300); cursor: not-allowed;">
-              <span>نفدت الكمية</span>
+              <span>نفذ</span>
             </button>
           `}
         </div>
@@ -400,11 +375,6 @@ function toggleCart(isOpen) {
 function addToCart(productId) {
   const product = products.find(p => p.id === productId);
   if (!product || product.available === false) return;
-  const stockQty = product.quantity !== undefined ? parseFloat(product.quantity) : 100;
-  if (stockQty <= 0) {
-    showToast("عذراً، هذا المنتج نفذت كميته حالياً.", "danger");
-    return;
-  }
   
   const cartItem = cart.find(item => item.product.id === productId);
   
