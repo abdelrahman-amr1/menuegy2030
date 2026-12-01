@@ -1,4 +1,4 @@
-// Tenant Shop Admin Application Logic - MenuEgy 2030
+// Tenant Shop Admin Application Logic - TapMenu EG
 
 let products = [];
 let filteredProducts = [];
@@ -142,7 +142,7 @@ async function checkAuth() {
         subText.innerHTML = statusText;
         
         if (renewBtn) {
-          renewBtn.href = `https://wa.me/201128007078?text=${encodeURIComponent(`السلام عليكم م. عبدالرحمن، أريد تجديد اشتراك متجري (${shop.name}) صاحب الرابط (${shop.id}) في منصة MenuEgy`)}`;
+          renewBtn.href = `https://wa.me/201128007078?text=${encodeURIComponent(`السلام عليكم م. عبدالرحمن، أريد تجديد اشتراك متجري (${shop.name}) صاحب الرابط (${shop.id}) في منصة TapMenu EG`)}`;
         }
       }
       
@@ -1042,7 +1042,7 @@ function closeQuickImportModal() {
 
 async function copyAiMenuPrompt() {
   const promptText = [
-    "حوّل المنيو المرفق (صورة أو نص) إلى سطور جاهزة للاستيراد في نظام MenuEgy 2030.",
+    "حوّل المنيو المرفق (صورة أو نص) إلى سطور جاهزة للاستيراد في نظام TapMenu EG.",
     "التزم بهذه الصيغة فقط لكل صنف في سطر مستقل بدون أي مقدمات أو ترقيم أو نجوم:",
     "اسم الصنف | القسم | السعر بالأرقام فقط | الوحدة (قطعة أو سندوتش أو كوب أو وجبة) | الأحجام إن وجدت بصيغة وسط:120, كبير:165 (أو اتركه فارغاً) | وصف قصير إن وجد",
     "مثال:",

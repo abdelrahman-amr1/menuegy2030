@@ -1,4 +1,4 @@
-// Super Admin Dashboard Controller - MenuEgy 2030
+// Super Admin Dashboard Controller - TapMenu EG
 
 const MASTER_PASSWORD = "super_admin_2030";
 
