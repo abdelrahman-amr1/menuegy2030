@@ -6,8 +6,8 @@ const DEMO_OG_IMAGE = "https://images.unsplash.com/photo-1555396273-367ea4eb4db5
 async function fetchShopMeta(slug, table) {
   if (slug === "demo") {
     return {
-      title: `مطعم وكافيه السرايا${table ? ` (ترابيزة ${table})` : ""} | المنيو الإلكتروني`,
-      description: "مشويات فحم • برجر • بيتزا إيطالي • مشروبات طازجة — تصفح المنيو واطلب مباشرة على واتساب بدون عمولات.",
+      title: `مشويات وبرجر السرايا${table ? ` (ترابيزة ${table})` : ""} | المنيو الإلكتروني`,
+      description: "مشويات فحم • برجر • بيتزا إيطالي — تصفح المنيو واطلب مباشرة على واتساب بدون عمولات.",
       image: DEMO_OG_IMAGE,
       favicon: DEMO_OG_IMAGE,
       customImage: true

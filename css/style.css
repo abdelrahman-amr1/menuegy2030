@@ -42,6 +42,11 @@
   font-family: var(--font-family-arabic);
 }
 
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 body {
   direction: rtl;
   text-align: right;
@@ -1432,7 +1437,7 @@ footer {
 }
 
 @keyframes marquee-run {
-  0% { transform: translateX(100%); }
+  0% { transform: translateX(15%); }
   100% { transform: translateX(-100%); }
 }
 
@@ -2134,17 +2139,87 @@ footer {
 /* Dine-in Table Mode, Variants & Share UI     */
 /* ========================================== */
 .table-mode-banner {
-  background: linear-gradient(90deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+  background: #140f0c;
+  border-bottom: 2px solid var(--secondary-color);
   color: #ffffff;
   text-align: center;
-  padding: 0.55rem 1rem;
-  font-size: 0.9rem;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.84rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+}
+
+.table-mode-banner i {
+  color: var(--secondary-color);
+}
+
+@media (max-width: 640px) {
+  .header-container {
+    padding: 0.65rem 0.9rem;
+    gap: 0.5rem;
+  }
+
+  .logo {
+    flex: 1;
+    min-width: 0;
+    gap: 0.55rem;
+  }
+
+  .logo img {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+  }
+
+  .logo-text {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .logo-text h1 {
+    font-size: 1rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .logo-text span {
+    font-size: 0.68rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-actions {
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+
+  .share-menu-btn {
+    padding: 0.48rem 0.68rem;
+    font-size: 0.85rem;
+  }
+
+  .share-menu-btn span {
+    display: none;
+  }
+
+  .cart-btn {
+    padding: 0.48rem 0.85rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .table-mode-banner {
+    font-size: 0.78rem;
+    padding: 0.45rem 0.75rem;
+  }
 }
 
 .share-menu-btn {

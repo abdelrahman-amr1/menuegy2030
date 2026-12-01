@@ -29,8 +29,8 @@ const BUILTIN_DEMO_SHOPS = {
   demo: {
     profile: {
       id: "demo",
-      name: "مطعم وكافيه السرايا (نموذج تجريبي حي)",
-      slogan: "مشويات فحم • برجر • بيتزا إيطالي • مشروبات طازجة",
+      name: "مشويات وبرجر السرايا",
+      slogan: "مشويات فحم • برجر • بيتزا إيطالي",
       whatsapp_number: "201128007078",
       free_shipping_limit: 500,
       primary_color: "#c62828",
