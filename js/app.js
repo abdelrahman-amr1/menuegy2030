@@ -1083,9 +1083,9 @@ function renderFeaturedMarqueeBar() {
       text = `عرض الجملة الخاص: <strong>${p.name}</strong> (${p.wholesale_qty} ${p.unit} بسعر ${p.wholesale_price} ج بدلاً من ${p.wholesale_qty * p.price} ج) - اضغط للتفاصيل`;
     }
 
-    const icon = CATEGORY_ICONS[p.category] || "📦";
+    const icon = CATEGORY_ICONS[p.category] || "🔥";
     const imgHtml = p.image_url 
-      ? `<img src="${p.image_url}" alt="${p.name}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.4); flex-shrink: 0;" onerror="this.outerHTML='<span style=\"font-size: 1.1rem;\">${icon}</span>'">`
+      ? `<img src="${p.image_url}" alt="${p.name}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.4); flex-shrink: 0;" onerror="this.style.display='none'">`
       : `<span style="font-size: 1.1rem; flex-shrink: 0;">${icon}</span>`;
 
     item.innerHTML = `
