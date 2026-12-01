@@ -370,11 +370,13 @@ async function initTenantStorefront(slug) {
     setOrderMode("delivery");
   }
   
-  // Setup logo image
+  // Setup logo image & dynamic tab favicon
   const logoImg = document.getElementById("storeLogo");
   if (shop.logo_url) {
     logoImg.src = shop.logo_url;
     logoImg.style.display = "block";
+    const fav = document.querySelector('link[rel="icon"]');
+    if (fav) fav.href = shop.logo_url;
   } else {
     logoImg.style.display = "none";
   }

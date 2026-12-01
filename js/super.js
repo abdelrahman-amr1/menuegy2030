@@ -259,6 +259,9 @@ document.addEventListener("DOMContentLoaded", () => {
           <button class="btn-action btn-delete" data-slug="${shop.id}" title="حذف المتجر">
             <i class="fa-solid fa-trash"></i> حذف
           </button>
+          <button type="button" class="btn-action btn-deliver-wa" data-slug="${shop.id}" style="grid-column: 1 / -1; background: rgba(37, 211, 102, 0.18); color: #4cd964; padding: 9px;" title="إرسال رابط المتجر واللوحة للعميل على واتساب">
+            <i class="fa-brands fa-whatsapp"></i> تسليم المتجر واللوحة للعميل على واتساب
+          </button>
         </div>
       `;
 
@@ -266,6 +269,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // Attach Action Listeners
+    document.querySelectorAll(".btn-deliver-wa").forEach(btn => {
+      btn.addEventListener("click", () => handleDeliverToClient(btn.getAttribute("data-slug"), shops));
+    });
+
     document.querySelectorAll(".btn-edit").forEach(btn => {
       btn.addEventListener("click", () => handleEditShop(btn.getAttribute("data-slug"), shops));
     });
@@ -273,6 +280,38 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".btn-delete").forEach(btn => {
       btn.addEventListener("click", () => handleDeleteShop(btn.getAttribute("data-slug")));
     });
+  }
+
+  function handleDeliverToClient(slug, shops) {
+    const shop = shops.find(s => s.id === slug);
+    if (!shop) return;
+    const baseOrigin = window.location.origin.startsWith("http")
+      ? window.location.origin + window.location.pathname.replace(/\/super\/.*$/, "")
+      : "https://tapmenueg.pages.dev";
+    const storeUrl = `${baseOrigin}/?s=${encodeURIComponent(shop.id)}`;
+    const adminUrl = `${baseOrigin}/admin/?shop=${encodeURIComponent(shop.id)}`;
+    const msg = [
+      `أهلاً بك يا فندم 🌹 تم تجهيز المنيو الإلكتروني الخاص بـ *${shop.name}* على منصة TapMenu EG!`,
+      ``,
+      `🔗 *رابط المنيو للزبائن (باسمكم وصورتكم):*`,
+      storeUrl,
+      ``,
+      `⚙️ *رابط لوحة التحكم لتعديل الأسعار والأصناف وطباعة الـ QR:*`,
+      adminUrl,
+      `• اسم المستخدم: ${shop.admin_username || "-"}`,
+      `• كلمة المرور: ${shop.admin_password || "-"}`,
+      ``,
+      `جرّب فتح الرابط ومشاركته مع عملائك الآن!`
+    ].join("\n");
+
+    let cleanPhone = (shop.whatsapp_number || "").replace(/[^0-9]/g, "");
+    if (cleanPhone.startsWith("01") && cleanPhone.length === 11) {
+      cleanPhone = "2" + cleanPhone;
+    }
+    const waUrl = cleanPhone
+      ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, "_blank", "noopener");
   }
 
   // Handle Edit Action
