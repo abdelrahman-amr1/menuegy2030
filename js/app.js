@@ -11,7 +11,37 @@ let activeShopSlug = "";
 let activeShopName = "منيو إلكتروني";
 let activeShopWhatsapp = "";
 let activeFreeShippingLimit = 1000;
+let activeTableNumber = "";
+let orderMode = "delivery"; // 'delivery' | 'pickup' | 'dinein'
+let selectedVariants = {}; // { [productId]: { label, price } }
 const DEFAULT_SHIPPING_COST = 50;
+
+const THEME_PALETTES = {
+  "#b24a27": { primary: "#b24a27", secondary: "#d48a37", dark: "#1e1915", heroEnd: "#3a2a1d" },
+  "#c62828": { primary: "#c62828", secondary: "#ff6f00", dark: "#180c0c", heroEnd: "#3b1515" },
+  "#1b5e20": { primary: "#1b5e20", secondary: "#43a047", dark: "#0d1a10", heroEnd: "#1b3620" },
+  "#1d4ed8": { primary: "#1d4ed8", secondary: "#0ea5e9", dark: "#0b1120", heroEnd: "#172554" },
+  "#881337": { primary: "#881337", secondary: "#e11d48", dark: "#1a0b12", heroEnd: "#3b1022" }
+};
+
+function parseProductVariants(product) {
+  const raw = product.description || "";
+  const match = raw.match(/\[الأحجام:\s*([^\]]+)\]/);
+  if (!match) {
+    return { cleanDesc: raw.trim(), variants: [] };
+  }
+  const cleanDesc = raw.replace(match[0], "").trim();
+  const variants = match[1]
+    .split("|")
+    .map(part => {
+      const [label, priceStr] = part.split("=").map(s => (s || "").trim());
+      const price = parseFloat(priceStr);
+      if (!label || isNaN(price)) return null;
+      return { label, price };
+    })
+    .filter(Boolean);
+  return { cleanDesc, variants };
+}
 
 // Category Names mapping
 const CATEGORY_NAMES = {
@@ -36,10 +66,15 @@ const CATEGORY_ICONS = {
 
 // Initialize Application
 document.addEventListener("DOMContentLoaded", async () => {
-  // Read slug parameter if present in URL
+  // Read slug & table parameters if present in URL
   const urlParams = new URLSearchParams(window.location.search);
   const urlSlug = urlParams.get("s") || urlParams.get("shop");
+  const urlTable = urlParams.get("table") || urlParams.get("t");
   
+  if (urlTable) {
+    activeTableNumber = urlTable.trim();
+  }
+
   if (urlSlug) {
     activeShopSlug = urlSlug.toLowerCase().trim();
     await initTenantStorefront(activeShopSlug);
@@ -173,19 +208,48 @@ async function initTenantStorefront(slug) {
   activeShopWhatsapp = shop.whatsapp_number;
   activeFreeShippingLimit = shop.free_shipping_limit;
 
-  // Apply custom design themes
-  document.documentElement.style.setProperty('--primary-color', shop.primary_color);
-  document.documentElement.style.setProperty('--secondary-color', shop.secondary_color);
+  // Apply curated theme palette or custom colors seamlessly
+  const pColor = (shop.primary_color || "#b24a27").toLowerCase();
+  const palette = THEME_PALETTES[pColor];
+  if (palette) {
+    document.documentElement.style.setProperty('--primary-color', palette.primary);
+    document.documentElement.style.setProperty('--secondary-color', palette.secondary);
+    document.documentElement.style.setProperty('--dark-color', palette.dark);
+    document.documentElement.style.setProperty('--hero-end-color', palette.heroEnd);
+    document.documentElement.style.setProperty('--primary-gradient', `linear-gradient(135deg, ${palette.primary} 0%, ${palette.secondary} 100%)`);
+  } else {
+    const sec = shop.secondary_color || "#d48a37";
+    document.documentElement.style.setProperty('--primary-color', shop.primary_color || "#b24a27");
+    document.documentElement.style.setProperty('--secondary-color', sec);
+    document.documentElement.style.setProperty('--primary-gradient', `linear-gradient(135deg, ${shop.primary_color || "#b24a27"} 0%, ${sec} 100%)`);
+  }
   
-  // Set title & header labels
+  // Set title & header labels (clean universal copy for any business)
   document.title = `${shop.name} | منيو إلكتروني أونلاين`;
   document.getElementById("storeTitle").textContent = shop.name;
-  document.getElementById("storeSubtitle").textContent = shop.slogan || "منيو المنتجات الطبيعية والعطارة";
-  document.getElementById("storeSloganBadge").textContent = shop.slogan ? `شعارنا: ${shop.slogan}` : "أهلاً بكم في منيو الخاص بنا";
-  document.getElementById("storeHeroHeading").innerHTML = `منتجات طبيعية مميزة ذات جودة <span>فريدة وقوية</span>`;
-  document.getElementById("storeHeroDescription").textContent = `تصفح أرقى المجموعات المتاحة لدينا في منيو ${shop.name}. الجودة هي سر تميزنا ورضاكم غايتنا!`;
+  document.getElementById("storeSubtitle").textContent = shop.slogan || "تصفح القائمة واطلب مباشرة";
+  document.getElementById("storeSloganBadge").textContent = shop.slogan ? `✨ ${shop.slogan}` : "أهلاً بكم في قائمتنا الرقمية";
+  document.getElementById("storeHeroHeading").innerHTML = `قائمة مختارة بعناية وجودة <span>تليق بذوقك</span>`;
+  document.getElementById("storeHeroDescription").textContent = `تصفح أحدث الأصناف والعروض في منيو ${shop.name}، وأرسل طلبك مباشرة عبر الواتساب بلمسة واحدة.`;
   
-  document.getElementById("storeFreeShippingMsg").textContent = `لأي طلب بقيمة تتجاوز ${activeFreeShippingLimit} جنيه`;
+  document.getElementById("storeFreeShippingMsg").textContent = activeFreeShippingLimit > 0
+    ? `لأي طلب بقيمة تتجاوز ${activeFreeShippingLimit} جنيه`
+    : "توصيل سريع أو استلام من الفرع";
+
+  // Setup Dine-in Table Mode if ?table=X is present
+  const tableBanner = document.getElementById("tableModeBanner");
+  const tableInput = document.getElementById("custTableNum");
+  if (activeTableNumber) {
+    if (tableBanner) {
+      tableBanner.innerHTML = `<i class="fa-solid fa-utensils"></i> <span>أنت تتصفح المنيو من <strong>ترابيزة رقم ${activeTableNumber}</strong> — اطلب مباشرة بدون عنوان أو مصاريف شحن</span>`;
+      tableBanner.style.display = "flex";
+    }
+    if (tableInput) tableInput.value = activeTableNumber;
+    setOrderMode("dinein");
+  } else {
+    if (tableBanner) tableBanner.style.display = "none";
+    setOrderMode("delivery");
+  }
   
   // Setup logo image
   const logoImg = document.getElementById("storeLogo");
@@ -232,20 +296,26 @@ async function initTenantStorefront(slug) {
   });
 }
 
-// Helper to calculate cart subtotal with wholesale discounts
+function getCartItemUnitPrice(item) {
+  return item.selectedVariant ? parseFloat(item.selectedVariant.price) : parseFloat(item.product.price);
+}
+
+function getCartItemTotal(item) {
+  const unitPrice = getCartItemUnitPrice(item);
+  let itemTotal = unitPrice * item.quantity;
+  const wholesaleQty = parseFloat(item.product.wholesale_qty);
+  const wholesalePrice = parseFloat(item.product.wholesale_price);
+  if (!item.selectedVariant && wholesaleQty > 0 && wholesalePrice > 0 && item.quantity >= wholesaleQty) {
+    const bundles = Math.floor(item.quantity / wholesaleQty);
+    const remainder = item.quantity % wholesaleQty;
+    itemTotal = (bundles * wholesalePrice) + (remainder * unitPrice);
+  }
+  return itemTotal;
+}
+
+// Helper to calculate cart subtotal with wholesale discounts & variants
 function getCartSubtotal() {
-  return cart.reduce((sum, item) => {
-    let itemTotal = item.product.price * item.quantity;
-    const wholesaleQty = parseFloat(item.product.wholesale_qty);
-    const wholesalePrice = parseFloat(item.product.wholesale_price);
-    
-    if (wholesaleQty > 0 && wholesalePrice > 0 && item.quantity >= wholesaleQty) {
-      const bundles = Math.floor(item.quantity / wholesaleQty);
-      const remainder = item.quantity % wholesaleQty;
-      itemTotal = (bundles * wholesalePrice) + (remainder * item.product.price);
-    }
-    return sum + itemTotal;
-  }, 0);
+  return cart.reduce((sum, item) => sum + getCartItemTotal(item), 0);
 }
 
 // Load products from Supabase scoped to activeShopSlug
@@ -285,6 +355,13 @@ function renderProducts() {
   filtered.forEach(p => {
     const isAvailable = p.available !== false;
     const icon = CATEGORY_ICONS[p.category] || "📦";
+    const { cleanDesc, variants } = parseProductVariants(p);
+    if (variants.length > 0 && !selectedVariants[p.id]) {
+      selectedVariants[p.id] = variants[0];
+    }
+    const activeVariant = selectedVariants[p.id] || null;
+    const displayPrice = activeVariant ? activeVariant.price : p.price;
+    const displayUnit = activeVariant ? activeVariant.label : p.unit;
     
     const card = document.createElement("div");
     card.className = `product-card ${!isAvailable ? 'out-of-stock' : ''}`;
@@ -296,9 +373,16 @@ function renderProducts() {
 
     const wholesaleQty = parseFloat(p.wholesale_qty);
     const wholesalePrice = parseFloat(p.wholesale_price);
-    const hasWholesale = wholesaleQty > 0 && wholesalePrice > 0;
+    const hasWholesale = wholesaleQty > 0 && wholesalePrice > 0 && variants.length === 0;
     const wholesaleBadgeHtml = hasWholesale 
       ? `<div class="wholesale-badge"><i class="fa-solid fa-tags"></i> عرض الجملة: ${p.wholesale_qty} ${p.unit} بـ ${p.wholesale_price} ج</div>`
+      : ``;
+
+    const variantsHtml = variants.length > 0
+      ? `<div class="variant-pills">${variants.map((v, idx) => {
+          const isSel = activeVariant && activeVariant.label === v.label;
+          return `<button type="button" class="variant-pill ${isSel ? 'active' : ''}" onclick="selectProductVariant('${p.id}', ${idx})">${v.label} · ${v.price}ج</button>`;
+        }).join("")}</div>`
       : ``;
 
     card.innerHTML = `
@@ -309,12 +393,13 @@ function renderProducts() {
       </div>
       <div class="product-details">
         <h3 class="product-title" onclick="openOfferDetails('${p.id}')" style="cursor: pointer;">${p.name}</h3>
-        <p class="product-desc" title="${p.description}">${p.description || "لا يوجد وصف لهذا المنتج حالياً."}</p>
+        <p class="product-desc" title="${cleanDesc}">${cleanDesc || "اضغط للتفاصيل أو الإضافة للسلة."}</p>
+        ${variantsHtml}
         ${wholesaleBadgeHtml}
         <div class="product-meta">
           <div class="product-price-info">
-            <span class="product-price">${p.price} ج</span>
-            <span class="product-unit">لكل ${p.unit}</span>
+            <span class="product-price" id="prodPrice_${p.id}">${displayPrice} ج</span>
+            <span class="product-unit" id="prodUnit_${p.id}">لكل ${displayUnit}</span>
           </div>
           ${isAvailable ? `
             <button class="add-to-cart-btn" onclick="addToCart('${p.id}')">
@@ -323,7 +408,7 @@ function renderProducts() {
             </button>
           ` : `
             <button class="add-to-cart-btn" disabled style="background: var(--gray-300); cursor: not-allowed;">
-              <span>نفذ</span>
+              <span>غير متوفر</span>
             </button>
           `}
         </div>
@@ -332,6 +417,16 @@ function renderProducts() {
     
     grid.appendChild(card);
   });
+}
+
+function selectProductVariant(productId, variantIdx) {
+  const product = products.find(p => p.id === productId);
+  if (!product) return;
+  const { variants } = parseProductVariants(product);
+  const picked = variants[variantIdx];
+  if (!picked) return;
+  selectedVariants[productId] = picked;
+  renderProducts();
 }
 
 // Filter products based on search inputs
@@ -375,42 +470,45 @@ function toggleCart(isOpen) {
 function addToCart(productId) {
   const product = products.find(p => p.id === productId);
   if (!product || product.available === false) return;
+
+  const { variants } = parseProductVariants(product);
+  const chosenVariant = variants.length > 0 ? (selectedVariants[productId] || variants[0]) : null;
+  const cartKey = chosenVariant ? `${productId}__${chosenVariant.label}` : productId;
   
-  const cartItem = cart.find(item => item.product.id === productId);
+  const cartItem = cart.find(item => (item.cartKey || item.product.id) === cartKey);
   
   if (cartItem) {
     cartItem.quantity += 1;
   } else {
     cart.push({
+      cartKey,
       product: product,
+      selectedVariant: chosenVariant,
       quantity: 1
     });
   }
   
   saveCartAndRefresh();
-  showToast(`تمت إضافة "${product.name}" إلى السلة!`);
+  showToast(`تمت إضافة "${product.name}${chosenVariant ? ` (${chosenVariant.label})` : ''}" إلى السلة!`);
 }
 
 // Change Quantity in Cart Drawer
-function updateQty(productId, amount) {
-  const cartItem = cart.find(item => item.product.id === productId);
+function updateQty(cartKey, amount) {
+  const cartItem = cart.find(item => (item.cartKey || item.product.id) === cartKey);
   if (!cartItem) return;
-  
   cartItem.quantity += amount;
-  
   if (cartItem.quantity <= 0) {
-    cart = cart.filter(item => item.product.id !== productId);
+    cart = cart.filter(item => (item.cartKey || item.product.id) !== cartKey);
     showToast(`تم إزالة المنتج من السلة.`);
   }
-  
   saveCartAndRefresh();
 }
 
 // Remove item directly
-function removeFromCart(productId) {
-  const cartItem = cart.find(item => item.product.id !== productId);
+function removeFromCart(cartKey) {
+  const cartItem = cart.find(item => (item.cartKey || item.product.id) === cartKey);
   const name = cartItem ? cartItem.product.name : "المنتج";
-  cart = cart.filter(item => item.product.id !== productId);
+  cart = cart.filter(item => (item.cartKey || item.product.id) !== cartKey);
   saveCartAndRefresh();
   showToast(`تم إزالة "${name}" من السلة.`);
 }
@@ -456,25 +554,20 @@ function updateCartUI() {
   let subtotal = getCartSubtotal();
   
   cart.forEach(item => {
-    let itemTotal = item.product.price * item.quantity;
-    let wholesaleApplied = false;
-    
+    const unitPrice = getCartItemUnitPrice(item);
+    const itemTotal = getCartItemTotal(item);
+    const itemKey = item.cartKey || item.product.id;
     const wholesaleQty = parseFloat(item.product.wholesale_qty);
     const wholesalePrice = parseFloat(item.product.wholesale_price);
-    
-    if (wholesaleQty > 0 && wholesalePrice > 0 && item.quantity >= wholesaleQty) {
-      const bundles = Math.floor(item.quantity / wholesaleQty);
-      const remainder = item.quantity % wholesaleQty;
-      itemTotal = (bundles * wholesalePrice) + (remainder * item.product.price);
-      wholesaleApplied = true;
-    }
+    const wholesaleApplied = !item.selectedVariant && wholesaleQty > 0 && wholesalePrice > 0 && item.quantity >= wholesaleQty;
+    const variantSuffix = item.selectedVariant ? ` <small style="color: var(--secondary-color);">(${item.selectedVariant.label})</small>` : '';
     
     const div = document.createElement("div");
     div.className = "cart-item";
     div.innerHTML = `
       <div class="cart-item-details">
-        <h4 class="cart-item-title">${item.product.name}</h4>
-        <span class="cart-item-price">${item.product.price} ج × ${item.quantity} = <strong>${itemTotal} ج</strong></span>
+        <h4 class="cart-item-title">${item.product.name}${variantSuffix}</h4>
+        <span class="cart-item-price">${unitPrice} ج × ${item.quantity} = <strong>${itemTotal} ج</strong></span>
         ${wholesaleApplied ? `
           <div class="cart-item-offer-applied">
             <i class="fa-solid fa-circle-check"></i> تم تطبيق عرض الجملة!
@@ -482,11 +575,11 @@ function updateCartUI() {
         ` : ''}
       </div>
       <div class="cart-item-qty-control">
-        <button onclick="updateQty('${item.product.id}', 1)">+</button>
+        <button onclick="updateQty('${itemKey}', 1)">+</button>
         <span class="cart-item-qty-val">${item.quantity}</span>
-        <button onclick="updateQty('${item.product.id}', -1)">-</button>
+        <button onclick="updateQty('${itemKey}', -1)">-</button>
       </div>
-      <button class="remove-cart-item-btn" onclick="removeFromCart('${item.product.id}')" title="حذف">
+      <button class="remove-cart-item-btn" onclick="removeFromCart('${itemKey}')" title="حذف">
         <i class="fa-solid fa-trash-can"></i>
       </button>
     `;
@@ -508,6 +601,66 @@ function updateCartUI() {
   calculateShippingPrice();
 }
 
+// Order Mode Switcher (Delivery / Pickup / Dine-in Table)
+function setOrderMode(mode) {
+  orderMode = mode;
+  document.querySelectorAll(".order-mode-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-mode") === mode);
+  });
+
+  const deliveryGroup = document.getElementById("deliveryFieldsGroup");
+  const tableGroup = document.getElementById("dineinTableGroup");
+  const shippingTracker = document.getElementById("shippingTracker");
+  const cityInput = document.getElementById("custCity");
+  const addrInput = document.getElementById("custAddress");
+  const tableInput = document.getElementById("custTableNum");
+  const nameInput = document.getElementById("custName");
+  const phoneInput = document.getElementById("custPhone");
+  const nameLabel = document.getElementById("custNameLabel");
+  const phoneLabel = document.getElementById("custPhoneLabel");
+
+  if (mode === "delivery") {
+    if (deliveryGroup) deliveryGroup.style.display = "block";
+    if (tableGroup) tableGroup.style.display = "none";
+    if (shippingTracker) shippingTracker.style.display = "block";
+    if (cityInput) cityInput.required = true;
+    if (addrInput) addrInput.required = true;
+    if (tableInput) tableInput.required = false;
+    if (nameInput) nameInput.required = true;
+    if (phoneInput) phoneInput.required = true;
+    if (nameLabel) nameLabel.innerHTML = `<i class="fa-solid fa-user"></i> الاسم بالكامل *`;
+    if (phoneLabel) phoneLabel.innerHTML = `<i class="fa-solid fa-phone"></i> رقم الهاتف (متاح عليه واتس) *`;
+  } else if (mode === "pickup") {
+    if (deliveryGroup) deliveryGroup.style.display = "none";
+    if (tableGroup) tableGroup.style.display = "none";
+    if (shippingTracker) shippingTracker.style.display = "none";
+    if (cityInput) cityInput.required = false;
+    if (addrInput) addrInput.required = false;
+    if (tableInput) tableInput.required = false;
+    if (nameInput) nameInput.required = true;
+    if (phoneInput) phoneInput.required = true;
+    if (nameLabel) nameLabel.innerHTML = `<i class="fa-solid fa-user"></i> الاسم بالكامل *`;
+    if (phoneLabel) phoneLabel.innerHTML = `<i class="fa-solid fa-phone"></i> رقم الهاتف للتواصل عند التجهيز *`;
+  } else {
+    // dinein
+    if (deliveryGroup) deliveryGroup.style.display = "none";
+    if (tableGroup) tableGroup.style.display = "block";
+    if (shippingTracker) shippingTracker.style.display = "none";
+    if (cityInput) cityInput.required = false;
+    if (addrInput) addrInput.required = false;
+    if (tableInput) {
+      tableInput.required = true;
+      if (activeTableNumber && !tableInput.value) tableInput.value = activeTableNumber;
+    }
+    if (nameInput) nameInput.required = false;
+    if (phoneInput) phoneInput.required = false;
+    if (nameLabel) nameLabel.innerHTML = `<i class="fa-solid fa-user"></i> الاسم (اختياري)`;
+    if (phoneLabel) phoneLabel.innerHTML = `<i class="fa-solid fa-phone"></i> رقم الهاتف (اختياري)`;
+  }
+
+  calculateShippingPrice();
+}
+
 // Manage shipping price display
 function calculateShippingPrice() {
   const subtotal = getCartSubtotal();
@@ -516,6 +669,12 @@ function calculateShippingPrice() {
   const totalText = document.getElementById("cartTotal");
   
   if (subtotal === 0) return;
+
+  if (orderMode === "pickup" || orderMode === "dinein") {
+    if (shippingText) shippingText.innerHTML = `<span style="color: var(--success-color); font-weight: 700;">0 ج (${orderMode === 'dinein' ? 'طلب داخلي' : 'استلام من الفرع'})</span>`;
+    if (totalText) totalText.textContent = `${subtotal} ج`;
+    return;
+  }
   
   if (!citySelect.value) {
     shippingText.textContent = "اختر المحافظة أولاً";
@@ -587,69 +746,94 @@ function handleCheckout(event) {
   const cityVal = document.getElementById("custCity").value;
   const address = document.getElementById("custAddress").value.trim();
   const phone = document.getElementById("custPhone").value.trim();
-  
-  if (!name || !cityVal || !address || !phone) {
-    showToast("يرجى ملء جميع الحقول المطلوبة لتأكيد الطلب", "danger");
+  const tableNum = (document.getElementById("custTableNum")?.value || activeTableNumber || "").trim();
+
+  if (orderMode === "delivery" && (!name || !cityVal || !address || !phone)) {
+    showToast("يرجى ملء جميع الحقول المطلوبة لتأكيد التوصيل", "danger");
+    return;
+  }
+  if (orderMode === "pickup" && (!name || !phone)) {
+    showToast("يرجى إدخال الاسم ورقم الهاتف للاستلام من الفرع", "danger");
+    return;
+  }
+  if (orderMode === "dinein" && !tableNum) {
+    showToast("يرجى إدخال رقم الترابيزة", "danger");
     return;
   }
   
-  let cityName = "أخرى";
-  let shippingCost = 100;
-  
-  if (cityVal === "cairo") {
-    cityName = "القاهرة";
-    shippingCost = 60;
-  } else if (cityVal === "giza") {
-    cityName = "الجيزة";
-    shippingCost = 80;
-  } else {
-    cityName = "محافظة أخرى";
-    shippingCost = 100;
-  }
-  
   const subtotal = getCartSubtotal();
-  if (subtotal >= activeFreeShippingLimit) {
-    shippingCost = 0;
+  let cityName = "أخرى";
+  let shippingCost = 0;
+
+  if (orderMode === "delivery") {
+    if (cityVal === "cairo") {
+      cityName = "القاهرة";
+      shippingCost = 60;
+    } else if (cityVal === "giza") {
+      cityName = "الجيزة";
+      shippingCost = 80;
+    } else {
+      cityName = "محافظة أخرى";
+      shippingCost = 100;
+    }
+    if (subtotal >= activeFreeShippingLimit) {
+      shippingCost = 0;
+    }
   }
+  
   const finalTotal = subtotal + shippingCost;
   
   // Format the WhatsApp message
   let message = `السلام عليكم ورحمة الله وبركاته،\n`;
-  message += `أود طلب المنتجات التالية من *منيو ${activeShopName}*:\n`;
+  if (orderMode === "dinein") {
+    message += `🍽️ *طلب داخلي (ترابيزة رقم ${tableNum})* من *منيو ${activeShopName}*:\n`;
+  } else if (orderMode === "pickup") {
+    message += `🛍️ *طلب استلام من الفرع (Takeaway)* من *منيو ${activeShopName}*:\n`;
+  } else {
+    message += `🛵 *طلب توصيل (Delivery)* من *منيو ${activeShopName}*:\n`;
+  }
   message += `---------------------------------\n`;
   
   cart.forEach((item, index) => {
-    let itemTotal = item.product.price * item.quantity;
-    let wholesaleNote = "";
+    const unitPrice = getCartItemUnitPrice(item);
+    const itemTotal = getCartItemTotal(item);
+    const variantText = item.selectedVariant ? ` - [${item.selectedVariant.label}]` : "";
     const wQty = parseFloat(item.product.wholesale_qty);
     const wPrice = parseFloat(item.product.wholesale_price);
-    if (wQty > 0 && wPrice > 0 && item.quantity >= wQty) {
-      const bundles = Math.floor(item.quantity / wQty);
-      const remainder = item.quantity % wQty;
-      itemTotal = (bundles * wPrice) + (remainder * item.product.price);
-      wholesaleNote = " _(شامل عرض الجملة)_";
-    }
-    message += `${index + 1}. *${item.product.name}* (${item.product.price}ج) × ${item.quantity} = *${itemTotal}ج*${wholesaleNote}\n`;
+    const wholesaleNote = (!item.selectedVariant && wQty > 0 && wPrice > 0 && item.quantity >= wQty) ? " _(شامل عرض الجملة)_" : "";
+    message += `${index + 1}. *${item.product.name}*${variantText} (${unitPrice}ج) × ${item.quantity} = *${itemTotal}ج*${wholesaleNote}\n`;
   });
   
   message += `---------------------------------\n`;
-  message += `🔹 إجمالي المنتجات: *${subtotal} ج*\n`;
-  message += `🚚 مصاريف الشحن: ${shippingCost === 0 ? '*مجاناً 🎉*' : `*${shippingCost} ج* (${cityName})`}\n`;
-  message += `💰 إجمالي الحساب الكلي: *${finalTotal} ج*\n`;
+  message += `🔹 إجمالي الأصناف: *${subtotal} ج*\n`;
+  if (orderMode === "delivery") {
+    message += `🚚 مصاريف الشحن: ${shippingCost === 0 ? '*مجاناً 🎉*' : `*${shippingCost} ج* (${cityName})`}\n`;
+  }
+  message += `💰 الإجمالي المطلوب: *${finalTotal} ج*\n`;
   message += `---------------------------------\n`;
-  message += `📝 *بيانات التوصيل للعميل*:\n`;
-  message += `👤 *الاسم*: ${name}\n`;
-  message += `📍 *المحافظة*: ${cityName}\n`;
-  message += `🏠 *العنوان بالتفصيل*: ${address}\n`;
-  message += `📞 *رقم الهاتف للاتصال*: ${phone}\n`;
+  if (orderMode === "dinein") {
+    message += `🪑 *رقم الترابيزة*: ${tableNum}\n`;
+    if (name) message += `👤 *الاسم*: ${name}\n`;
+    if (phone) message += `📞 *الهاتف*: ${phone}\n`;
+  } else if (orderMode === "pickup") {
+    message += `👤 *الاسم*: ${name}\n`;
+    message += `📞 *الهاتف*: ${phone}\n`;
+    message += `📍 *الاستلام*: من الفرع\n`;
+  } else {
+    message += `📝 *بيانات التوصيل للعميل*:\n`;
+    message += `👤 *الاسم*: ${name}\n`;
+    message += `📍 *المحافظة*: ${cityName}\n`;
+    message += `🏠 *العنوان بالتفصيل*: ${address}\n`;
+    message += `📞 *رقم الهاتف للاتصال*: ${phone}\n`;
+  }
   message += `---------------------------------\n`;
-  message += `شكراً جزيلاً وفي انتظار تأكيد الأوردر 🌟`;
+  message += `شكراً جزيلاً وفي انتظار تأكيد الطلب 🌟`;
   
   // Encode URI text
   const encodedText = encodeURIComponent(message);
   
   // Create WhatsApp URL
-  const cleanWhatsapp = activeShopWhatsapp.replace(/[^0-9]/g, "");
+  const cleanWhatsapp = (activeShopWhatsapp || "").replace(/[^0-9]/g, "");
   const waUrl = `https://wa.me/${cleanWhatsapp}?text=${encodedText}`;
   
   // Redirect
@@ -659,9 +843,33 @@ function handleCheckout(event) {
   cart = [];
   saveCartAndRefresh();
   document.getElementById("checkoutForm").reset();
+  if (activeTableNumber && document.getElementById("custTableNum")) {
+    document.getElementById("custTableNum").value = activeTableNumber;
+  }
   toggleCart(false);
   
   showToast("تم تحويلك إلى الواتساب لإكمال الطلب! شكراً لك.");
+}
+
+async function shareCurrentMenu() {
+  const shareUrl = window.location.href;
+  const shareData = {
+    title: activeShopName,
+    text: `تصفح منيو ${activeShopName} واطلب الآن بضغطة زر:`,
+    url: shareUrl
+  };
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (e) { /* fallback to clipboard */ }
+  }
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast("تم نسخ رابط المنيو للمشاركة!");
+  } catch (e) {
+    prompt("انسخ رابط المنيو:", shareUrl);
+  }
 }
 
 // Premium Toast Notification Helper
@@ -833,6 +1041,7 @@ function openOfferDetails(productId) {
   modal.style.padding = "20px";
   modal.style.boxSizing = "border-box";
 
+  const { cleanDesc: modalCleanDesc } = parseProductVariants(product);
   const wholesaleQty = parseFloat(product.wholesale_qty);
   const wholesalePrice = parseFloat(product.wholesale_price);
   const hasWholesale = wholesaleQty > 0 && wholesalePrice > 0;
@@ -876,7 +1085,7 @@ function openOfferDetails(productId) {
       <div style="background: rgba(25, 20, 17, 0.95); border: 2px solid var(--secondary-color); padding: 1.5rem; border-radius: 20px; text-align: center; max-width: 450px; width: 100%; box-shadow: var(--shadow-lg); color: var(--white); direction: rtl;">
         <i class="fa-solid fa-gift" style="font-size: 2.5rem; color: var(--secondary-color); margin-bottom: 1rem; display: inline-block;"></i>
         <h3 style="font-size: 1.4rem; font-weight: 800; margin-bottom: 0.5rem; color: var(--white);">${product.name}</h3>
-        <p style="font-size: 0.85rem; color: var(--gray-400); margin-bottom: 1rem;">${product.description || "لا يوجد وصف لهذا المنتج حالياً."}</p>
+        <p style="font-size: 0.85rem; color: var(--gray-400); margin-bottom: 1rem;">${modalCleanDesc || "لا يوجد وصف لهذا المنتج حالياً."}</p>
         
         <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1rem; margin-bottom: 1.5rem;">
           <div style="display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.5rem;">
@@ -917,7 +1126,7 @@ function openOfferDetails(productId) {
     offerDetailsHtml = `
       <div style="background: rgba(25, 20, 17, 0.95); border: 1px solid rgba(255,255,255,0.1); padding: 1.5rem; border-radius: 20px; text-align: center; max-width: 400px; width: 100%; box-shadow: var(--shadow-lg); color: var(--white); direction: rtl;">
         <h3 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 0.5rem; color: var(--white);">${product.name}</h3>
-        <p style="font-size: 0.85rem; color: var(--gray-400); margin-bottom: 1.5rem;">${product.description || "لا يوجد وصف لهذا المنتج حالياً."}</p>
+        <p style="font-size: 0.85rem; color: var(--gray-400); margin-bottom: 1.5rem;">${modalCleanDesc || "لا يوجد وصف لهذا المنتج حالياً."}</p>
         
         <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1rem; margin-bottom: 1.5rem;">
           <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
@@ -988,12 +1197,18 @@ function addToCartWithQty(productId, qty) {
   const product = products.find(p => p.id === productId);
   if (!product || product.available === false) return;
 
-  const cartItem = cart.find(item => item.product.id === productId);
+  const { variants } = parseProductVariants(product);
+  const chosenVariant = variants.length > 0 ? (selectedVariants[productId] || variants[0]) : null;
+  const cartKey = chosenVariant ? `${productId}__${chosenVariant.label}` : productId;
+
+  const cartItem = cart.find(item => (item.cartKey || item.product.id) === cartKey);
   if (cartItem) {
     cartItem.quantity = qty;
   } else {
     cart.push({
+      cartKey,
       product: product,
+      selectedVariant: chosenVariant,
       quantity: qty
     });
   }

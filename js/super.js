@@ -17,8 +17,39 @@ document.addEventListener("DOMContentLoaded", () => {
   const shopLogoPreviewContainer = document.getElementById("shopLogoPreviewContainer");
   const shopLogoPreview = document.getElementById("shopLogoPreview");
   const shopLogoUploadStatus = document.getElementById("shopLogoUploadStatus");
+  const shopThemePreset = document.getElementById("shopThemePreset");
   const shopPrimaryColor = document.getElementById("shopPrimaryColor");
   const shopSecondaryColor = document.getElementById("shopSecondaryColor");
+  const themePreviewPrimary = document.getElementById("themePreviewPrimary");
+  const themePreviewSecondary = document.getElementById("themePreviewSecondary");
+
+  const THEME_PRESETS = {
+    gold: { primary: "#b24a27", secondary: "#d48a37" },
+    fire: { primary: "#c62828", secondary: "#ff6f00" },
+    emerald: { primary: "#1b5e20", secondary: "#43a047" },
+    royal: { primary: "#1d4ed8", secondary: "#0ea5e9" },
+    berry: { primary: "#881337", secondary: "#e11d48" }
+  };
+
+  function applyThemePresetToInputs(presetKey) {
+    const preset = THEME_PRESETS[presetKey] || THEME_PRESETS.gold;
+    shopPrimaryColor.value = preset.primary;
+    shopSecondaryColor.value = preset.secondary;
+    if (themePreviewPrimary) themePreviewPrimary.style.background = preset.primary;
+    if (themePreviewSecondary) themePreviewSecondary.style.background = preset.secondary;
+  }
+
+  function detectPresetKey(primary, secondary) {
+    for (const [k, v] of Object.entries(THEME_PRESETS)) {
+      if (v.primary.toLowerCase() === (primary || "").toLowerCase()) return k;
+    }
+    return "gold";
+  }
+
+  if (shopThemePreset) {
+    shopThemePreset.addEventListener("change", () => applyThemePresetToInputs(shopThemePreset.value));
+    applyThemePresetToInputs(shopThemePreset.value);
+  }
   const shopFreeShipping = document.getElementById("shopFreeShipping");
   const shopMaxProducts = document.getElementById("shopMaxProducts");
   const shopSubscriptionPlan = document.getElementById("shopSubscriptionPlan");
@@ -273,8 +304,12 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       shopLogoPreviewContainer.style.display = "none";
     }
-    shopPrimaryColor.value = shop.primary_color;
-    shopSecondaryColor.value = shop.secondary_color;
+    const presetKey = detectPresetKey(shop.primary_color, shop.secondary_color);
+    if (shopThemePreset) shopThemePreset.value = presetKey;
+    shopPrimaryColor.value = shop.primary_color || "#b24a27";
+    shopSecondaryColor.value = shop.secondary_color || "#d48a37";
+    if (themePreviewPrimary) themePreviewPrimary.style.background = shopPrimaryColor.value;
+    if (themePreviewSecondary) themePreviewSecondary.style.background = shopSecondaryColor.value;
     shopFreeShipping.value = shop.free_shipping_limit;
     shopMaxProducts.value = shop.max_products_limit !== undefined && shop.max_products_limit !== null ? shop.max_products_limit : 50;
     shopSubscriptionPlan.value = shop.subscription_plan || "starter";
@@ -304,8 +339,8 @@ document.addEventListener("DOMContentLoaded", () => {
     shopForm.reset();
     shopSlug.readOnly = false;
     shopSlug.style.opacity = "1";
-    shopPrimaryColor.value = "#b24a27";
-    shopSecondaryColor.value = "#d48a37";
+    if (shopThemePreset) shopThemePreset.value = "gold";
+    applyThemePresetToInputs("gold");
     shopMaxProducts.value = "50";
     shopSubscriptionPlan.value = "starter";
     updateDefaultExpiry();

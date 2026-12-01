@@ -483,16 +483,20 @@
                     </div>
 
                     <div class="form-group">
-                        <label>البراند والألوان المخصصة</label>
-                        <div class="color-pickers">
-                            <div class="color-picker-wrapper">
-                                <input type="color" id="shopPrimaryColor" value="#b24a27">
-                                <span>الأساسي</span>
-                            </div>
-                            <div class="color-picker-wrapper">
-                                <input type="color" id="shopSecondaryColor" value="#d48a37">
-                                <span>الفرعي</span>
-                            </div>
+                        <label>ثيم وتصميم المنيو (Theme Preset) *</label>
+                        <select id="shopThemePreset" class="form-control">
+                            <option value="gold">كلاسيك ذهبي فاخر — للمطاعم والكافيهات</option>
+                            <option value="fire">أحمر ناري — للبرجر والمشويات والبيتزا</option>
+                            <option value="emerald">أخضر زمردي — للعطارة والمنتجات الطبيعية</option>
+                            <option value="royal">أزرق ملكي — للمتاجر والإلكترونيات</option>
+                            <option value="berry">موكا وروز — للحلويات والكيك والكافيهات</option>
+                        </select>
+                        <input type="hidden" id="shopPrimaryColor" value="#b24a27">
+                        <input type="hidden" id="shopSecondaryColor" value="#d48a37">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #c9ad93;">
+                            <span>معاينة الألوان:</span>
+                            <span id="themePreviewPrimary" style="display:inline-block; width:18px; height:18px; border-radius:50%; background:#b24a27; border:1px solid #fff;"></span>
+                            <span id="themePreviewSecondary" style="display:inline-block; width:18px; height:18px; border-radius:50%; background:#d48a37; border:1px solid #fff;"></span>
                         </div>
                     </div>
 

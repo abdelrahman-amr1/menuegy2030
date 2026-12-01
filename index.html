@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <!-- Central Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=12">
+  <link rel="stylesheet" href="css/style.css?v=13">
   <style>
     /* Styling overrides for Directory View */
     .dir-shop-card {
@@ -139,19 +139,19 @@
           <p>سلة مشتريات Mobile Bottom Sheet منزلقة من الأسفل كالتطبيقات الأصلية لتحسين نسبة التحويل والمبيعات.</p>
         </div>
         <div class="lp-feature-card">
-          <div class="lp-feature-icon"><i class="fa-solid fa-image"></i></div>
-          <h3>رفع الصور سحابياً</h3>
-          <p>ارفع صور منتجاتك بضغطة زر مباشرة من لوحة التحكم دون الحاجة لروابط خارجية عبر مخازن Supabase Storage.</p>
+          <div class="lp-feature-icon"><i class="fa-solid fa-utensils"></i></div>
+          <h3>طلب من الترابيزة وتوصيل واستلام</h3>
+          <p>يدعم QR خاص بكل ترابيزة داخل المطعم بدون عنوان أو شحن، مع خيار الاستلام من الفرع أو التوصيل للمنزل.</p>
         </div>
         <div class="lp-feature-card">
-          <div class="lp-feature-icon"><i class="fa-solid fa-tags"></i></div>
-          <h3>عروض الجملة والكمية</h3>
-          <p>حدد أسعار بيع بالتجزئة وأسعار جملة خاصة بناءً على الكمية التي يضيفها المشتري في السلة لتنشيط مبيعاتك.</p>
+          <div class="lp-feature-icon"><i class="fa-solid fa-layer-group"></i></div>
+          <h3>أحجام وخيارات وعروض جملة</h3>
+          <p>أضف أحجاماً متعددة للصنف (صغير / وسط / كبير) أو عروض جملة تلقائية وشريط عروض متحرك لتنشيط المبيعات.</p>
         </div>
         <div class="lp-feature-card">
           <div class="lp-feature-icon"><i class="fa-solid fa-qrcode"></i></div>
-          <h3>باركود QR Code جاهز للطباعة</h3>
-          <p>استخرج باركود المنيو المباشر بضغطة زر للطباعة على الترابيزات والعلب، مع نسخ احتياطي واستيراد JSON لمنتجاتك.</p>
+          <h3>كارت QR جاهز للطباعة + 5 ثيمات</h3>
+          <p>اطبع كارت QR باسم نشاطك ورقم الترابيزة من لوحة التحكم، واختر من 5 ثيمات فخمة متناسقة لأي نشاط تجاري.</p>
         </div>
       </div>
     </section>
@@ -316,6 +316,9 @@
 
   <!-- 2. Storefront App (Shown only when shop ?s= slug is provided) -->
   <div id="storefrontApp" style="display: none;">
+    <!-- Dine-in Table Mode Banner -->
+    <div id="tableModeBanner" class="table-mode-banner" style="display: none;"></div>
+
     <!-- Featured Marquee Bar -->
     <div class="featured-marquee-bar" id="featuredMarqueeBar" style="display: none;">
       <div class="marquee-content-container">
@@ -335,10 +338,14 @@
           <img id="storeLogo" src="https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&q=80&w=200" alt="الشعار" style="display:none; object-fit: cover; border-radius:50%;">
           <div class="logo-text">
             <h1 id="storeTitle">منيو إلكتروني</h1>
-            <span id="storeSubtitle">تصفح أفضل المنتجات أونلاين</span>
+            <span id="storeSubtitle">تصفح القائمة واطلب مباشرة</span>
           </div>
         </div>
-        <div class="nav-actions">
+        <div class="nav-actions" style="display: flex; align-items: center; gap: 0.65rem;">
+          <button type="button" class="share-menu-btn" onclick="shareCurrentMenu()" title="مشاركة رابط المنيو">
+            <i class="fa-solid fa-share-nodes"></i>
+            <span>مشاركة</span>
+          </button>
           <button class="cart-btn" id="cartBtn" onclick="toggleCart(true)">
             <i class="fa-solid fa-basket-shopping"></i>
             <span>السلة</span>
@@ -352,29 +359,29 @@
     <section class="hero" id="storefrontHero">
       <div class="hero-content">
         <span class="slogan-badge" id="storeSloganBadge">أهلاً بكم في منيو الخاص بنا</span>
-        <h2 id="storeHeroHeading">منتجات طبيعية ذات جودة <span>فائقة وممتازة</span></h2>
-        <p id="storeHeroDescription">أجود أنواع العطارة والبهارات، المشروبات والأعشاب الطبية، الزيوت الطبيعية وباقي الأصناف المميزة. رضاكم هو هدفنا الأسمى!</p>
+        <h2 id="storeHeroHeading">قائمة مختارة بعناية وجودة <span>تليق بذوقك</span></h2>
+        <p id="storeHeroDescription">تصفح أحدث الأصناف والعروض المتاحة لدينا، وأرسل طلبك مباشرة عبر الواتساب بلمسة واحدة.</p>
         
         <div class="info-cards">
           <div class="info-card">
             <i class="fa-solid fa-truck-fast"></i>
             <div>
-              <h4>شحن مجاني</h4>
+              <h4>توصيل مجاني</h4>
               <p id="storeFreeShippingMsg">لأي طلب بقيمة تتجاوز 1000 جنيه</p>
             </div>
           </div>
           <div class="info-card">
-            <i class="fa-solid fa-location-dot"></i>
+            <i class="fa-solid fa-bag-shopping"></i>
             <div>
-              <h4>شحن آمن وسريع</h4>
-              <p>شحن متاح لمنطقتك بأفضل الأسعار</p>
+              <h4>توصيل أو استلام</h4>
+              <p>اطلب دليفري أو استلم من الفرع أو الترابيزة</p>
             </div>
           </div>
           <div class="info-card">
-            <i class="fa-solid fa-clock"></i>
+            <i class="fa-brands fa-whatsapp"></i>
             <div>
-              <h4>مبيعات 24 ساعة</h4>
-              <p>جاهزون لتلقي طلباتكم وتجهيزها فوراً</p>
+              <h4>طلب فوري سريع</h4>
+              <p>تأكيد وتجهيز الطلب مباشرة عبر الواتساب</p>
             </div>
           </div>
         </div>
@@ -455,28 +462,51 @@
 
           <!-- Customer Checkout Details Form -->
           <form class="checkout-form" id="checkoutForm" onsubmit="handleCheckout(event)">
+            <!-- Order Mode Switcher -->
+            <div class="order-mode-switcher" id="orderModeSwitcher">
+              <button type="button" class="order-mode-btn active" data-mode="delivery" onclick="setOrderMode('delivery')">
+                <i class="fa-solid fa-motorcycle"></i>
+                <span>توصيل (دليفري)</span>
+              </button>
+              <button type="button" class="order-mode-btn" data-mode="pickup" onclick="setOrderMode('pickup')">
+                <i class="fa-solid fa-bag-shopping"></i>
+                <span>استلام من الفرع</span>
+              </button>
+              <button type="button" class="order-mode-btn" data-mode="dinein" onclick="setOrderMode('dinein')">
+                <i class="fa-solid fa-utensils"></i>
+                <span>داخل المطعم</span>
+              </button>
+            </div>
+
+            <div class="form-group" id="dineinTableGroup" style="display: none;">
+              <label for="custTableNum"><i class="fa-solid fa-chair"></i> رقم الترابيزة *</label>
+              <input type="text" id="custTableNum" placeholder="مثال: 5">
+            </div>
+
             <div class="form-group">
-              <label for="custName"><i class="fa-solid fa-user"></i> الاسم بالكامل *</label>
+              <label for="custName" id="custNameLabel"><i class="fa-solid fa-user"></i> الاسم بالكامل *</label>
               <input type="text" id="custName" required placeholder="أدخل اسمك لتجهيز الأوردر">
             </div>
             
-            <div class="form-group">
-              <label for="custCity"><i class="fa-solid fa-map-location-dot"></i> المحافظة *</label>
-              <select id="custCity" required onchange="calculateShippingPrice()">
-                <option value="" disabled selected>اختر محافظة التوصيل</option>
-                <option value="cairo">القاهرة</option>
-                <option value="giza">الجيزة</option>
-                <option value="others">محافظة أخرى</option>
-              </select>
+            <div id="deliveryFieldsGroup">
+              <div class="form-group">
+                <label for="custCity"><i class="fa-solid fa-map-location-dot"></i> المحافظة / المنطقة *</label>
+                <select id="custCity" required onchange="calculateShippingPrice()">
+                  <option value="" disabled selected>اختر محافظة التوصيل</option>
+                  <option value="cairo">القاهرة</option>
+                  <option value="giza">الجيزة</option>
+                  <option value="others">محافظة / منطقة أخرى</option>
+                </select>
+              </div>
+              
+              <div class="form-group">
+                <label for="custAddress"><i class="fa-solid fa-house"></i> العنوان بالتفصيل *</label>
+                <input type="text" id="custAddress" required placeholder="المنطقة، اسم الشارع، رقم العقار">
+              </div>
             </div>
             
-            <div class="form-group">
-              <label for="custAddress"><i class="fa-solid fa-house"></i> العنوان بالتفصيل *</label>
-              <input type="text" id="custAddress" required placeholder="المنطقة، اسم الشارع، رقم العقار">
-            </div>
-            
-            <div class="form-group">
-              <label for="custPhone"><i class="fa-solid fa-phone"></i> رقم الهاتف (متاح عليه واتس) *</label>
+            <div class="form-group" id="custPhoneGroup">
+              <label for="custPhone" id="custPhoneLabel"><i class="fa-solid fa-phone"></i> رقم الهاتف (متاح عليه واتس) *</label>
               <input type="tel" id="custPhone" required placeholder="01xxxxxxxxx">
             </div>
 
@@ -538,10 +568,10 @@
 
   <!-- Supabase JS Client SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/supabase-config.js?v=8"></script>
+  <script src="js/supabase-config.js?v=13"></script>
 
   <!-- Scripts -->
-  <script src="js/database.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/database.js?v=13"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

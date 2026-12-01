@@ -6,6 +6,8 @@ let searchQuery = "";
 let selectedCategory = "all";
 let activeShopSlug = "";
 let activeShopName = "";
+let activeShopLogoUrl = "";
+let activeShopWhatsapp = "";
 
 // Category Names Arabic mapping
 const CATEGORY_LABELS = {
@@ -101,6 +103,8 @@ async function checkAuth() {
     const shop = await getShopProfile(activeShopSlug);
     if (shop) {
       activeShopName = shop.name || "";
+      activeShopLogoUrl = shop.logo_url || "";
+      activeShopWhatsapp = shop.whatsapp_number || "";
       // Set admin document title
       document.title = `لوحة تحكم | ${shop.name}`;
       
@@ -293,6 +297,8 @@ function renderAdminTable() {
     const categoryLabel = CATEGORY_LABELS[p.category] || p.category;
     const categoryBadgeClass = `product-row-badge badge-${p.category}`;
     const isAvailable = p.available !== false;
+    const { cleanDesc, variants } = parseVariantsFromDesc(p.description);
+    const variantsTagBadge = variants.length > 0 ? `<span style="background: rgba(212,138,55,0.15); color: #b24a27; font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-right: 6px;">${variants.length} أحجام</span>` : '';
     
     tr.innerHTML = `
       <td>
@@ -302,8 +308,8 @@ function renderAdminTable() {
         <div style="display:flex; align-items:center; gap: 10px;">
           ${p.image_url ? `<img src="${p.image_url}" alt="${p.name}" style="width:35px; height:35px; object-fit:cover; border-radius:5px;">` : `<div style="width:35px; height:35px; background:var(--gray-200); border-radius:5px; display:flex; align-items:center; justify-content:center; color:var(--gray-500);"><i class="fa-solid fa-image"></i></div>`}
           <div>
-            <strong style="color: var(--dark-color);">${p.name}</strong>
-            ${p.description ? `<p style="font-size: 0.75rem; color: var(--gray-600); margin-top: 0.2rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;">${p.description}</p>` : ''}
+            <strong style="color: var(--dark-color);">${p.name}</strong>${variantsTagBadge}
+            ${cleanDesc ? `<p style="font-size: 0.75rem; color: var(--gray-600); margin-top: 0.2rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;">${cleanDesc}</p>` : ''}
           </div>
         </div>
       </td>
@@ -350,12 +356,58 @@ async function toggleProductAvailability(productId, isChecked) {
   }
 }
 
+// Product Variants / Sizes Builder Helpers
+function parseVariantsFromDesc(rawDesc) {
+  const raw = rawDesc || "";
+  const match = raw.match(/\[الأحجام:\s*([^\]]+)\]/);
+  if (!match) return { cleanDesc: raw.trim(), variants: [] };
+  const cleanDesc = raw.replace(match[0], "").trim();
+  const variants = match[1]
+    .split("|")
+    .map(part => {
+      const [label, priceStr] = part.split("=").map(s => (s || "").trim());
+      if (!label || !priceStr) return null;
+      return { label, price: priceStr };
+    })
+    .filter(Boolean);
+  return { cleanDesc, variants };
+}
+
+function addVariantRow(label = "", price = "") {
+  const container = document.getElementById("prodVariantsContainer");
+  if (!container) return;
+  const row = document.createElement("div");
+  row.className = "variant-builder-row";
+  row.style.cssText = "display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 8px; align-items: center;";
+  row.innerHTML = `
+    <input type="text" class="variant-label-input" value="${label}" placeholder="الحجم (مثل: وسط)" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+    <input type="number" class="variant-price-input" value="${price}" min="0" step="0.5" placeholder="السعر (ج)" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+    <button type="button" onclick="this.parentElement.remove()" style="border: none; background: #fee2e2; color: #b91c1c; padding: 6px 9px; border-radius: 6px; cursor: pointer;"><i class="fa-solid fa-trash-can"></i></button>
+  `;
+  container.appendChild(row);
+}
+
+function collectVariantsTag() {
+  const rows = document.querySelectorAll("#prodVariantsContainer .variant-builder-row");
+  const parts = [];
+  rows.forEach(row => {
+    const label = row.querySelector(".variant-label-input")?.value.trim();
+    const price = row.querySelector(".variant-price-input")?.value.trim();
+    if (label && price !== "" && !isNaN(parseFloat(price))) {
+      parts.push(`${label}=${parseFloat(price)}`);
+    }
+  });
+  return parts.length > 0 ? `[الأحجام: ${parts.join(" | ")}]` : "";
+}
+
 // Open Form Modal for Add or Edit
 function openProductModal(productId) {
   const overlay = document.getElementById("productModalOverlay");
   const form = document.getElementById("productForm");
   const modalTitle = document.getElementById("modalTitle");
   const saveBtn = document.getElementById("saveModalBtn");
+  const variantsContainer = document.getElementById("prodVariantsContainer");
+  if (variantsContainer) variantsContainer.innerHTML = "";
   
   form.reset();
   
@@ -386,12 +438,15 @@ function openProductModal(productId) {
     
     modalTitle.textContent = "تعديل بيانات المنتج";
     saveBtn.textContent = "حفظ التعديلات";
+
+    const { cleanDesc, variants } = parseVariantsFromDesc(product.description);
+    variants.forEach(v => addVariantRow(v.label, v.price));
     
     document.getElementById("modalProductId").value = product.id;
     document.getElementById("prodName").value = product.name;
     document.getElementById("prodPrice").value = product.price;
     document.getElementById("prodUnit").value = product.unit;
-    document.getElementById("prodDesc").value = product.description || "";
+    document.getElementById("prodDesc").value = cleanDesc;
     document.getElementById("prodAvailable").value = (product.available !== false).toString();
     document.getElementById("prodIsFeatured").checked = product.is_featured === true || product.is_featured === 'true';
     document.getElementById("prodWholesaleQty").value = product.wholesale_qty || "";
@@ -433,7 +488,9 @@ async function saveProductForm(event) {
   const price = parseFloat(document.getElementById("prodPrice").value);
   const unit = document.getElementById("prodUnit").value.trim();
   const image_url = document.getElementById("prodImageUrl").value.trim();
-  const description = document.getElementById("prodDesc").value.trim();
+  const rawDesc = document.getElementById("prodDesc").value.trim();
+  const variantsTag = collectVariantsTag();
+  const description = [rawDesc, variantsTag].filter(Boolean).join("\n");
   const available = document.getElementById("prodAvailable").value === "true";
   
   const is_featured = document.getElementById("prodIsFeatured").checked;
@@ -746,29 +803,75 @@ function populateAdminCategoryFilter() {
   }
 }
 
-// Menu QR Code Share & Print Modal
+// Menu QR Code Share & Printable Table Stand Modal
 function getMenuShareUrl() {
-  return new URL(`../index.html?s=${encodeURIComponent(activeShopSlug)}`, window.location.href).href;
+  const tableVal = document.getElementById("menuQrTableInput")?.value.trim();
+  const base = `../index.html?s=${encodeURIComponent(activeShopSlug)}${tableVal ? `&table=${encodeURIComponent(tableVal)}` : ""}`;
+  return new URL(base, window.location.href).href;
 }
 
-function openMenuQrModal() {
-  const overlay = document.getElementById("menuQrModalOverlay");
-  if (!overlay) return;
-
+function updateMenuQrPreview() {
+  const tableVal = document.getElementById("menuQrTableInput")?.value.trim();
   const menuUrl = getMenuShareUrl();
-  const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(menuUrl)}`;
+  const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(menuUrl)}`;
 
   const shopNameEl = document.getElementById("menuQrShopName");
+  const tableBadgeEl = document.getElementById("menuQrTableBadge");
   const qrImgEl = document.getElementById("menuQrImg");
   const urlTextEl = document.getElementById("menuQrUrlText");
   const dlBtn = document.getElementById("menuQrDownloadBtn");
 
   if (shopNameEl) shopNameEl.textContent = activeShopName || "منيو المتجر";
+  if (tableBadgeEl) {
+    if (tableVal) {
+      tableBadgeEl.textContent = `ترابيزة رقم ${tableVal}`;
+      tableBadgeEl.style.display = "inline-block";
+    } else {
+      tableBadgeEl.style.display = "none";
+    }
+  }
   if (qrImgEl) qrImgEl.src = qrImgUrl;
   if (urlTextEl) urlTextEl.textContent = menuUrl;
   if (dlBtn) dlBtn.href = qrImgUrl;
+}
 
+function openMenuQrModal() {
+  const overlay = document.getElementById("menuQrModalOverlay");
+  if (!overlay) return;
+  const tableInput = document.getElementById("menuQrTableInput");
+  if (tableInput) tableInput.value = "";
+  updateMenuQrPreview();
   overlay.classList.add("open");
+}
+
+function printMenuQrStand() {
+  const printArea = document.getElementById("menuQrPrintArea");
+  if (!printArea) return;
+  const tableVal = document.getElementById("menuQrTableInput")?.value.trim();
+  const menuUrl = getMenuShareUrl();
+  const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(menuUrl)}`;
+
+  printArea.innerHTML = `
+    <div class="qr-stand-card">
+      ${activeShopLogoUrl ? `<img src="${activeShopLogoUrl}" alt="logo" style="width: 70px; height: 70px; border-radius: 50%; object-fit: cover; border: 2px solid #d48a37; margin-bottom: 10px;">` : ''}
+      <h2 style="margin: 0 0 6px 0; font-size: 22px; font-weight: 800; color: #120e0c;">${activeShopName || "منيو المتجر"}</h2>
+      ${tableVal ? `<div style="display:inline-block; background:#120e0c; color:#d48a37; padding: 4px 16px; border-radius: 50px; font-size: 14px; font-weight: 800; margin-bottom: 12px;">ترابيزة رقم ${tableVal}</div>` : ''}
+      <div style="margin: 10px auto;">
+        <img src="${qrImgUrl}" alt="QR Code" style="width: 220px; height: 220px; display: block; margin: 0 auto;">
+      </div>
+      <p style="font-size: 15px; font-weight: 800; margin: 12px 0 4px 0;">امسح الكود بكاميرا الموبايل</p>
+      <p style="font-size: 12px; color: #555; margin: 0 0 10px 0;">لتصفح المنيو بالكامل وإرسال طلبك مباشرة على الواتساب</p>
+      ${activeShopWhatsapp ? `<div style="font-size: 12px; font-weight: 700; color: #120e0c; border-top: 1px dashed #ccc; padding-top: 8px;">واتساب: ${activeShopWhatsapp}</div>` : ''}
+    </div>
+  `;
+
+  document.body.classList.add("printing-qr");
+  window.onafterprint = () => {
+    document.body.classList.remove("printing-qr");
+  };
+  setTimeout(() => {
+    window.print();
+  }, 200);
 }
 
 function closeMenuQrModal() {
