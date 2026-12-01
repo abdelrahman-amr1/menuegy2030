@@ -24,6 +24,104 @@ const THEME_PALETTES = {
   "#881337": { primary: "#881337", secondary: "#e11d48", dark: "#1a0b12", heroEnd: "#3b1022" }
 };
 
+// Built-in interactive fallback demo so prospective restaurant/cafe clients always see a live working menu
+const BUILTIN_DEMO_SHOPS = {
+  demo: {
+    profile: {
+      id: "demo",
+      name: "مطعم وكافيه السرايا (نموذج تجريبي حي)",
+      slogan: "مشويات فحم • برجر • بيتزا إيطالي • مشروبات طازجة",
+      whatsapp_number: "201128007078",
+      free_shipping_limit: 500,
+      primary_color: "#c62828",
+      secondary_color: "#ff6f00",
+      logo_url: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=300",
+      is_active: true
+    },
+    products: [
+      {
+        id: "demo_1",
+        name: "سماش برجر السرايا الخاص",
+        category: "البرجر والسندوتشات",
+        price: 120,
+        unit: "سندوتش",
+        available: true,
+        is_featured: true,
+        image_url: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&q=80&w=800",
+        description: "شريحة لحم بقري طازج مع جبنة شيدر ذائبة وصوص مدخن وخبز بريوش.\n[الأحجام: سنجل = 120 | دبل = 165 | تريبل = 205]"
+      },
+      {
+        id: "demo_2",
+        name: "بيتزا مارجريتا نابولي",
+        category: "البيتزا",
+        price: 135,
+        unit: "بيتزا",
+        available: true,
+        is_featured: true,
+        image_url: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&q=80&w=800",
+        description: "عجينة مخمرة 24 ساعة مع صلصة طماطم إيطالية وموتزاريلا فريش وريحان.\n[الأحجام: وسط = 135 | كبير = 185]"
+      },
+      {
+        id: "demo_3",
+        name: "بيتزا بيبيروني سوبريم",
+        category: "البيتزا",
+        price: 165,
+        unit: "بيتزا",
+        available: true,
+        is_featured: false,
+        image_url: "https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&q=80&w=800",
+        description: "بيبيروني مدخن مع موتزاريلا مضاعفة وزيتون أسود.\n[الأحجام: وسط = 165 | كبير = 220]"
+      },
+      {
+        id: "demo_4",
+        name: "ميكس جريل مشويات عالفحم",
+        category: "المشويات",
+        price: 260,
+        unit: "وجبة",
+        available: true,
+        is_featured: true,
+        wholesale_qty: 4,
+        wholesale_price: 920,
+        image_url: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&q=80&w=800",
+        description: "كفتة حاتي + شيش طاووق + كباب مشوي مع أرز بسمتي وسلطة وطحينة.\n[الأحجام: فردي = 260 | عائلي = 490]"
+      },
+      {
+        id: "demo_5",
+        name: "راب شاورما فراخ سوري",
+        category: "البرجر والسندوتشات",
+        price: 85,
+        unit: "سندوتش",
+        available: true,
+        is_featured: false,
+        image_url: "https://images.unsplash.com/photo-1529006557810-274b9b2fc783?auto=format&fit=crop&q=80&w=800",
+        description: "شاورما دجاج متبلة مع ثومية ومخلل في عيش صاج مقرمش.\n[الأحجام: عادي = 85 | صاروخ = 115]"
+      },
+      {
+        id: "demo_6",
+        name: "أيس لاتيه كراميل مملح",
+        category: "الكافيه والمشروبات",
+        price: 65,
+        unit: "كوب",
+        available: true,
+        is_featured: false,
+        image_url: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&q=80&w=800",
+        description: "إسبريسو مزدوج مع حليب مثلج وصوص كراميل غني.\n[الأحجام: وسط = 65 | كبير = 85]"
+      },
+      {
+        id: "demo_7",
+        name: "مولتن كيك شوكولاتة بلجيكي",
+        category: "الحلويات",
+        price: 95,
+        unit: "قطعة",
+        available: true,
+        is_featured: false,
+        image_url: "https://images.unsplash.com/photo-1624353365286-3f8d62daad51?auto=format&fit=crop&q=80&w=800",
+        description: "كيك شوكولاتة ساخن محشو صوص شوكولاتة مع بولة آيس كريم فانيليا."
+      }
+    ]
+  }
+};
+
 function parseProductVariants(product) {
   const raw = product.description || "";
   const match = raw.match(/\[الأحجام:\s*([^\]]+)\]/);
@@ -90,7 +188,25 @@ async function initPlatformDirectory() {
   document.getElementById("platformDirectory").style.display = "block";
   document.getElementById("storefrontApp").style.display = "none";
   
-  allShops = await getAllShops();
+  const dbShops = await getAllShops();
+  const now = new Date();
+  // Filter out deactivated or expired shops from public directory so visitors never hit an expired screen
+  const activeDbShops = (dbShops || []).filter(s => {
+    if (s.is_active === false || s.is_active === "false") return false;
+    if (s.subscription_expiry && new Date(s.subscription_expiry) < now) return false;
+    return true;
+  });
+
+  allShops = [
+    {
+      id: "demo",
+      name: "مطعم وكافيه السرايا (ديمو حي)",
+      slogan: "جرّب المنيو بالأحجام وطلب الترابيزة رقم 5 الآن",
+      logo_url: BUILTIN_DEMO_SHOPS.demo.profile.logo_url,
+      custom_href: "?s=demo&table=5"
+    },
+    ...activeDbShops
+  ];
   
   // Append external shops
   allShops.push({
@@ -137,7 +253,7 @@ function renderDirectoryShops() {
   filteredShops.forEach(shop => {
     const card = document.createElement("a");
     card.className = "dir-shop-card";
-    card.href = shop.external_url || `?s=${shop.id}`;
+    card.href = shop.external_url || shop.custom_href || `?s=${shop.id}`;
     if (shop.external_url) {
       card.target = "_blank";
     }
@@ -163,8 +279,11 @@ function filterDirectoryShops() {
 // 2. Tenant Storefront Flow
 // ----------------------------------------------------
 async function initTenantStorefront(slug) {
-  // Fetch tenant info
-  const shop = await getShopProfile(slug);
+  // Fetch tenant info (with built-in interactive demo fallback)
+  let shop = await getShopProfile(slug);
+  if (!shop && BUILTIN_DEMO_SHOPS[slug]) {
+    shop = BUILTIN_DEMO_SHOPS[slug].profile;
+  }
   
   if (!shop) {
     // Redirect back to platform directory if shop is invalid
@@ -318,9 +437,13 @@ function getCartSubtotal() {
   return cart.reduce((sum, item) => sum + getCartItemTotal(item), 0);
 }
 
-// Load products from Supabase scoped to activeShopSlug
+// Load products from Supabase scoped to activeShopSlug (with built-in demo fallback)
 async function loadStoreProducts() {
-  products = await getShopProducts(activeShopSlug);
+  let fetched = await getShopProducts(activeShopSlug);
+  if ((!fetched || fetched.length === 0) && BUILTIN_DEMO_SHOPS[activeShopSlug]) {
+    fetched = BUILTIN_DEMO_SHOPS[activeShopSlug].products;
+  }
+  products = fetched || [];
   buildDynamicCategoryTabs();
   renderProducts();
   renderFeaturedMarqueeBar();

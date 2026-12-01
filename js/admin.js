@@ -888,3 +888,276 @@ async function copyMenuShareLink() {
     prompt("انسخ رابط المنيو:", url);
   }
 }
+
+// ----------------------------------------------------
+// Quick Bulk Menu Importer (Text / CSV / AI Output)
+// ----------------------------------------------------
+function escapeAdminHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function splitCsvLine(line) {
+  const result = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function normalizeQuickVariants(rawVariants) {
+  if (!rawVariants) return "";
+  const cleaned = rawVariants.replace(/^\[الأحجام:\s*|\]$/g, "").trim();
+  const pairs = cleaned
+    .split(/[,،|؛]/)
+    .map(part => {
+      const m = part.trim().match(/^(.+?)\s*[:=]\s*(\d+(?:\.\d+)?)/);
+      if (!m) return null;
+      return `${m[1].trim()} = ${parseFloat(m[2])}`;
+    })
+    .filter(Boolean);
+  return pairs.length > 0 ? `[الأحجام: ${pairs.join(" | ")}]` : "";
+}
+
+function parseQuickImportLines(rawText) {
+  const defaultCat = (document.getElementById("quickImportDefaultCat")?.value || "").trim() || "أصناف متنوعة";
+  const defaultUnit = (document.getElementById("quickImportDefaultUnit")?.value || "").trim() || "قطعة";
+  const lines = String(rawText || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+  const items = [];
+  const baseTs = Date.now();
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#") || line.startsWith("//")) return;
+
+    let parts;
+    if (line.includes("|")) {
+      parts = line.split("|").map(s => s.trim());
+    } else if (line.includes("\t")) {
+      parts = line.split("\t").map(s => s.trim());
+    } else if (line.includes(",")) {
+      parts = splitCsvLine(line);
+    } else {
+      const dashMatch = line.match(/^(.+?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*(?:ج\.?م?|جنيه|LE|EGP)?$/i);
+      parts = dashMatch ? [dashMatch[1].trim(), dashMatch[2].trim()] : [line];
+    }
+
+    if (!parts[0]) return;
+
+    let name = parts[0];
+    let category = defaultCat;
+    let priceRaw = "";
+    let unit = defaultUnit;
+    let extraA = "";
+    let extraB = "";
+
+    const numVal = v => {
+      const cleaned = String(v || "").replace(/[^\d.]/g, "");
+      return cleaned ? parseFloat(cleaned) : NaN;
+    };
+
+    if (parts.length === 2) {
+      priceRaw = parts[1];
+    } else if (parts.length === 3) {
+      if (!isNaN(numVal(parts[1])) && isNaN(numVal(parts[2]))) {
+        priceRaw = parts[1];
+        category = parts[2] || defaultCat;
+      } else {
+        category = parts[1] || defaultCat;
+        priceRaw = parts[2];
+      }
+    } else if (parts.length >= 4) {
+      if (!isNaN(numVal(parts[1])) && isNaN(numVal(parts[2]))) {
+        priceRaw = parts[1];
+        category = parts[2] || defaultCat;
+      } else {
+        category = parts[1] || defaultCat;
+        priceRaw = parts[2];
+      }
+      unit = parts[3] || defaultUnit;
+      extraA = parts[4] || "";
+      extraB = parts.slice(5).join(" - ").trim();
+    }
+
+    const price = numVal(priceRaw);
+    // Skip header rows like "اسم الصنف | القسم | السعر"
+    if (idx === 0 && isNaN(price) && /^(اسم|الصنف|المنتج|name|item)/i.test(name)) {
+      return;
+    }
+
+    const safePrice = isNaN(price) ? 0 : price;
+    const variantsTag = normalizeQuickVariants(extraA);
+    let description = variantsTag
+      ? [extraB, variantsTag].filter(Boolean).join("\n")
+      : [extraA, extraB].filter(Boolean).join(" - ");
+
+    items.push({
+      id: `p_${baseTs}_${idx}_${Math.random().toString(36).substr(2, 4)}`,
+      name,
+      category,
+      price: safePrice,
+      unit,
+      description,
+      image_url: "",
+      available: true,
+      is_featured: false,
+      wholesale_qty: null,
+      wholesale_price: null
+    });
+  });
+
+  return items;
+}
+
+function openQuickImportModal() {
+  const overlay = document.getElementById("quickImportModalOverlay");
+  if (!overlay) return;
+  overlay.classList.add("open");
+  updateQuickImportPreview();
+}
+
+function closeQuickImportModal() {
+  const overlay = document.getElementById("quickImportModalOverlay");
+  if (overlay) overlay.classList.remove("open");
+}
+
+async function copyAiMenuPrompt() {
+  const promptText = [
+    "حوّل المنيو المرفق (صورة أو نص) إلى سطور جاهزة للاستيراد في نظام MenuEgy 2030.",
+    "التزم بهذه الصيغة فقط لكل صنف في سطر مستقل بدون أي مقدمات أو ترقيم أو نجوم:",
+    "اسم الصنف | القسم | السعر بالأرقام فقط | الوحدة (قطعة أو سندوتش أو كوب أو وجبة) | الأحجام إن وجدت بصيغة وسط:120, كبير:165 (أو اتركه فارغاً) | وصف قصير إن وجد",
+    "مثال:",
+    "بيتزا مارجريتا | بيتزا | 120 | قطعة | وسط:120, كبير:165 | صلصة طماطم إيطالية وجبنة موتزاريلا"
+  ].join("\n");
+
+  try {
+    await navigator.clipboard.writeText(promptText);
+    showToast("تم نسخ أمر الـ AI! الصقه مع صورة المنيو في Gemini أو ChatGPT.");
+  } catch (e) {
+    prompt("انسخ الأمر التالي:", promptText);
+  }
+}
+
+function insertQuickImportExample() {
+  const ta = document.getElementById("quickImportTextarea");
+  if (!ta) return;
+  ta.value = [
+    "بيتزا مارجريتا | بيتزا | 120 | قطعة | وسط:120, كبير:165 | صلصة إيطالي وموتزاريلا",
+    "برجر كلاسيك | برجر | 135 | سندوتش | سنجل:135, دبل:175 | لحم بقري طازج مع صوص خاص",
+    "شاورما فراخ سوري | سندوتشات | 85 | سندوتش | عادي:85, صاروخ:115",
+    "أيس لاتيه كراميل | مشروبات باردة | 65 | كوب"
+  ].join("\n");
+  updateQuickImportPreview();
+}
+
+function handleQuickImportFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const ta = document.getElementById("quickImportTextarea");
+    if (ta) {
+      ta.value = e.target.result || "";
+      updateQuickImportPreview();
+      showToast("تمت قراءة الملف ومعاينة الأصناف!");
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+function updateQuickImportPreview() {
+  const raw = document.getElementById("quickImportTextarea")?.value || "";
+  const items = parseQuickImportLines(raw);
+  const summaryEl = document.getElementById("quickImportPreviewSummary");
+  const boxEl = document.getElementById("quickImportPreviewBox");
+  const bodyEl = document.getElementById("quickImportPreviewBody");
+  const submitBtn = document.getElementById("quickImportSubmitBtn");
+
+  if (!summaryEl || !boxEl || !bodyEl || !submitBtn) return;
+
+  if (items.length === 0) {
+    summaryEl.textContent = "اكتب أو الصق أصناف المنيو لمعاينتها قبل الحفظ.";
+    boxEl.style.display = "none";
+    bodyEl.innerHTML = "";
+    submitBtn.disabled = true;
+    return;
+  }
+
+  summaryEl.innerHTML = `<span style="color:#0284c7;">✓ تم تجهيز ${items.length} صنف</span> جاهز للإضافة إلى المتجر.`;
+  boxEl.style.display = "block";
+  submitBtn.disabled = false;
+
+  bodyEl.innerHTML = items.slice(0, 100).map(item => `
+    <tr>
+      <td><strong>${escapeAdminHtml(item.name)}</strong></td>
+      <td>${escapeAdminHtml(item.category)}</td>
+      <td>${item.price} ج</td>
+      <td>${escapeAdminHtml(item.unit)}</td>
+      <td style="font-size:11px; color:#64748b;">${escapeAdminHtml(item.description || "—")}</td>
+    </tr>
+  `).join("");
+}
+
+async function executeQuickImport() {
+  const raw = document.getElementById("quickImportTextarea")?.value || "";
+  const items = parseQuickImportLines(raw);
+  if (items.length === 0) {
+    showToast("لا توجد أصناف صالحة للاستيراد.", "danger");
+    return;
+  }
+
+  const submitBtn = document.getElementById("quickImportSubmitBtn");
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري فحص الباقة والرفع...`;
+
+  try {
+    const shopProfile = await getShopProfile(activeShopSlug);
+    const maxLimit = shopProfile && shopProfile.max_products_limit !== undefined && shopProfile.max_products_limit !== null
+      ? parseInt(shopProfile.max_products_limit)
+      : 50;
+
+    if (products.length + items.length > maxLimit) {
+      const remaining = Math.max(0, maxLimit - products.length);
+      showToast(`تجاوزت حد الباقة (${maxLimit} منتج). المتاح حالياً لإضافته: ${remaining} صنف فقط.`, "danger");
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> استيراد الأصناف الآن`;
+      return;
+    }
+
+    const success = await saveAllProducts(activeShopSlug, items);
+    if (success) {
+      showToast(`تم استيراد ${items.length} صنف للمنيو بنجاح!`);
+      document.getElementById("quickImportTextarea").value = "";
+      closeQuickImportModal();
+      await loadAdminProducts();
+    } else {
+      showToast("حدث خطأ أثناء رفع الأصناف للسحابة.", "danger");
+    }
+  } catch (err) {
+    console.error("Quick import error:", err);
+    showToast("تعذر إتمام الاستيراد السريع.", "danger");
+  }
+
+  submitBtn.disabled = false;
+  submitBtn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> استيراد الأصناف الآن`;
+}
