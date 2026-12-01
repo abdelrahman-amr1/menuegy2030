@@ -113,7 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
       today.setDate(today.getDate() + 30);
       shopMaxProducts.value = 50;
     } else if (shopSubscriptionPlan.value === "pro") {
-      today.setDate(today.getDate() + 30);
+      today.setDate(today.getDate() + 365);
       shopMaxProducts.value = 200;
     } else if (shopSubscriptionPlan.value === "business") {
       today.setDate(today.getDate() + 365);
@@ -202,7 +202,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <div class="meta-row">
               <span class="meta-label">باقة الاشتراك:</span>
-              <span class="meta-val" style="font-weight: 700;">${shop.subscription_plan === 'pro' ? 'الاحترافية 🌟' : shop.subscription_plan === 'business' ? 'الأعمال 💼' : shop.subscription_plan === 'trial' ? 'تجريبي 🎁' : 'الأساسية 💳'}</span>
+              <span class="meta-val" style="font-weight: 700;">${shop.subscription_plan === 'pro' ? 'التأسيس السنوية + QR 🌟' : shop.subscription_plan === 'business' ? 'الأعمال VIP 💼' : shop.subscription_plan === 'trial' ? 'تجريبي 🎁' : 'الشهرية 💳'}</span>
             </div>
             <div class="meta-row">
               <span class="meta-label">تاريخ الانتهاء:</span>

@@ -115,7 +115,7 @@ async function checkAuth() {
       const renewBtn = document.getElementById("renewSubscriptionWaBtn");
       if (subBanner && subText) {
         subBanner.style.display = "block";
-        const planName = shop.subscription_plan === 'pro' ? 'الباقة الاحترافية (Pro) 🌟' : shop.subscription_plan === 'business' ? 'باقة الأعمال (Business) 💼' : shop.subscription_plan === 'trial' ? 'الفترة التجريبية 🎁' : 'الباقة الأساسية (Starter) 💳';
+        const planName = shop.subscription_plan === 'pro' ? 'باقة التأسيس السنوية + QR 🌟' : shop.subscription_plan === 'business' ? 'باقة الأعمال VIP 💼' : shop.subscription_plan === 'trial' ? 'الفترة التجريبية 🎁' : 'الباقة الشهرية (Starter) 💳';
         const expiryDate = shop.subscription_expiry ? new Date(shop.subscription_expiry) : null;
         
         let statusText = `باقة الاشتراك الحالية: <strong>${planName}</strong>. `;
