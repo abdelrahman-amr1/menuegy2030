@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta name=robots content=noindex,nofollow>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة الإرسال السريع | مطاعم وكافيهات الدقي والمهندسين</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg: #0f0b09;
+      --card: #1a1411;
+      --border: rgba(212, 138, 55, 0.22);
+      --gold: #d48a37;
+      --crimson: #b24a27;
+      --green: #25d366;
+      --text: #f7ede2;
+      --muted: #c9ad93;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Cairo', sans-serif;
+      background: radial-gradient(circle at top right, #231610, var(--bg) 60%);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.6;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .topbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .topbar h1 { margin: 0; font-size: 1.45rem; font-weight: 800; color: #fff; }
+    .topbar h1 span { color: var(--gold); }
+    .topbar p { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+    .stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stat-pill {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 12px;
+      text-align: center;
+      min-width: 95px;
+    }
+    .stat-pill strong { display: block; font-size: 1.25rem; color: var(--gold); line-height: 1.2; }
+    .stat-pill.done strong { color: var(--green); }
+    .stat-pill span { font-size: 0.78rem; color: var(--muted); }
+
+    .template-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+    }
+    .template-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .template-header h2 { margin: 0; font-size: 1rem; color: var(--gold); }
+    .preset-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .preset-btn {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .preset-btn.active { background: var(--gold); color: #120e0c; border-color: var(--gold); }
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      background: #0d0907;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 12px 14px;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--gold); }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .hint code { background: rgba(212,138,55,0.15); color: var(--gold); padding: 1px 6px; border-radius: 5px; }
+
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 50px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-btn.active { background: var(--gold); color: #120e0c; border-color: var(--gold); }
+    .search-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 50px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      min-width: 240px;
+      outline: none;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .lead-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .lead-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    .lead-card.is-sent { border-color: rgba(37, 211, 102, 0.45); background: linear-gradient(180deg, rgba(37,211,102,0.06), var(--card)); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .lead-title { margin: 0; font-size: 1.05rem; font-weight: 800; color: #fff; }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 50px;
+      background: rgba(255,255,255,0.07);
+      color: var(--muted);
+    }
+    .badge.area { background: rgba(212,138,55,0.16); color: var(--gold); }
+    .badge.hot { background: rgba(37,211,102,0.15); color: #6ee7b7; }
+    .badge.social { background: rgba(56,189,248,0.15); color: #7dd3fc; }
+    .badge.site { background: rgba(248,113,113,0.15); color: #fca5a5; }
+    .rating { font-size: 0.82rem; font-weight: 700; color: #fbbf24; white-space: nowrap; }
+    .meta { font-size: 0.83rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    .meta i { color: var(--gold); width: 16px; text-align: center; margin-left: 4px; }
+    .phone-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0,0,0,0.35);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 0.98rem;
+      font-weight: 700;
+      direction: ltr;
+    }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .wa-btn {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--green);
+      color: #062912;
+      font-weight: 800;
+      font-size: 0.94rem;
+      padding: 11px 14px;
+      border-radius: 10px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: filter 0.2s;
+    }
+    .wa-btn:hover { filter: brightness(1.08); }
+    .icon-btn {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: var(--text);
+      padding: 0 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .icon-btn.sent-toggle.active { background: rgba(37,211,102,0.2); border-color: var(--green); color: #86efac; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: var(--gold);
+      color: #120e0c;
+      font-weight: 800;
+      padding: 10px 18px;
+      border-radius: 10px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+      display: none;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1>لوحة الإرسال السريع على واتساب — <span>الدقي والمهندسين</span></h1>
+        <p>26 مطعم وكافيه بأرقام موبايل من جوجل مابس • اضغط "إرسال واتساب الآن" هيفتحلك الشات بالرسالة متفصلة باسم المكان جاهزة على زر Send فوراً</p>
+      </div>
+      <div class="stats">
+        <div class="stat-pill"><strong id="statTotal">0</strong><span>إجمالي القائمة</span></div>
+        <div class="stat-pill done"><strong id="statSent">0</strong><span>تم الإرسال</span></div>
+        <div class="stat-pill"><strong id="statRemaining">0</strong><span>متبقي اليوم</span></div>
+      </div>
+    </div>
+
+    <div class="template-box">
+      <div class="template-header">
+        <h2><i class="fa-solid fa-pen-to-square"></i> نص الرسالة التلقائية (بتتعدل لكل المطاعم فوراً)</h2>
+        <div class="preset-btns">
+          <button class="preset-btn active" onclick="setPreset('full', this)">الرسالة الكاملة (مع معاينة مجانية)</button>
+          <button class="preset-btn" onclick="setPreset('short', this)">رسالة سريعة 3 سطور</button>
+          <button class="preset-btn" id="openModeBtn" onclick="toggleOpenMode()">وضع الفتح: تطبيق واتساب مباشرة</button>
+          <button class="preset-btn" onclick="resetSentState()">تصفير عداد الإرسال</button>
+        </div>
+      </div>
+      <textarea id="messageTemplate" oninput="saveTemplateAndRender()"></textarea>
+      <div class="hint">
+        المتغيرات التلقائية: <code>{name}</code> يتبدل باسم المطعم/الكافيه، و<code>{area}</code> يتبدل بـ "الدقي" أو "المهندسين".
+        الديمو الحي المربوط في الرسالة: <code>https://tapmenueg.pages.dev/?s=demo&amp;table=5</code>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="filter-tabs">
+        <button class="filter-btn active" onclick="setFilter('all', this)">الكل</button>
+        <button class="filter-btn" onclick="setFilter('no_site', this)">أولوية قصوى (بدون موقع)</button>
+        <button class="filter-btn" onclick="setFilter('الدقي', this)">الدقي</button>
+        <button class="filter-btn" onclick="setFilter('المهندسين', this)">المهندسين</button>
+        <button class="filter-btn" onclick="setFilter('pending', this)">لسه متبعتلهمش</button>
+        <button class="filter-btn" onclick="setFilter('sent', this)">تم الإرسال ✓</button>
+      </div>
+      <input type="text" id="searchInput" class="search-input" placeholder="ابحث بالاسم أو الشارع أو الرقم..." oninput="renderLeads()">
+    </div>
+
+    <div id="leadsGrid" class="grid"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const LEADS = [
+      // الدقي (12)
+      { id: "d1", name: "كافيه ومطعم بورتريكو", area: "الدقي", category: "مطعم", rating: "4.0", reviews: "89", phone: "01024590721", siteType: "none", siteLabel: "بدون موقع", address: "5 مسجد الصحابه، الدقي" },
+      { id: "d2", name: "كافيه ستاج", area: "الدقي", category: "مطعم", rating: "4.6", reviews: "8,421", phone: "01016030207", siteType: "none", siteLabel: "بدون موقع", address: "109 شارع النيل، كوبري الجلاء، الدقي" },
+      { id: "d3", name: "يو كافيه فرع النيل", area: "الدقي", category: "مطعم", rating: "4.6", reviews: "975", phone: "01274444627", siteType: "social", siteLabel: "إنستجرام فقط", address: "كورنيش النيل، الدقي" },
+      { id: "d4", name: "Kruze", area: "الدقي", category: "كافيه", rating: "4.4", reviews: "108", phone: "01143459094", siteType: "social", siteLabel: "فيسبوك فقط", address: "الدقي" },
+      { id: "d5", name: "Makank Cafe & Restaurant", area: "الدقي", category: "مطعم وكافيه", rating: "4.0", reviews: "386", phone: "01120074176", siteType: "none", siteLabel: "بدون موقع", address: "1 عمان، الدقي" },
+      { id: "d6", name: "الباشا كافيه", area: "الدقي", category: "مقهى", rating: "3.7", reviews: "1,090", phone: "01225072361", siteType: "none", siteLabel: "بدون موقع", address: "2 محيي الدين أبو العز، الدقي" },
+      { id: "d7", name: "121NILE", area: "الدقي", category: "مطعم", rating: "4.3", reviews: "404", phone: "01211211210", siteType: "none", siteLabel: "بدون موقع", address: "الدقي" },
+      { id: "d8", name: "ديبوند كافيه Depond Cafe", area: "الدقي", category: "كافيه", rating: "4.8", reviews: "56", phone: "01120881382", siteType: "none", siteLabel: "بدون موقع", address: "30 السد العالي، ميدان سليمان جوهر، الدقي" },
+      { id: "d9", name: "قهوتشينو كافيه", area: "الدقي", category: "كافيه", rating: "4.6", reviews: "109", phone: "01119560695", siteType: "none", siteLabel: "بدون موقع", address: "6 أحمد المليجي، الدقي" },
+      { id: "d10", name: "مطعم طازه", area: "الدقي", category: "مأكولات مصرية", rating: "4.0", reviews: "5,329", phone: "01015083111", siteType: "social", siteLabel: "فيسبوك فقط", address: "132 التحرير، الدقي" },
+      { id: "d11", name: "New Makany Cafe", area: "الدقي", category: "مقهى", rating: "4.1", reviews: "-", phone: "01129948302", siteType: "none", siteLabel: "بدون موقع", address: "26 لطفي حسونه، الدقي" },
+      { id: "d12", name: "كورتادو لونج", area: "الدقي", category: "مأكولات ومشروبات", rating: "4.1", reviews: "623", phone: "01279588876", siteType: "none", siteLabel: "بدون موقع", address: "8 محمد كامل مرسي، الدقي" },
+
+      // المهندسين (14)
+      { id: "m1", name: "Warda Cafe", area: "المهندسين", category: "مطعم عائلي", rating: "3.6", reviews: "3,522", phone: "01122988886", siteType: "none", siteLabel: "بدون موقع", address: "57 جامعة الدول العربية، المهندسين" },
+      { id: "m2", name: "كافيه تريو", area: "المهندسين", category: "مقهى", rating: "4.2", reviews: "685", phone: "01111113194", siteType: "none", siteLabel: "بدون موقع", address: "ميت عقبة، المهندسين" },
+      { id: "m3", name: "The House Cafe", area: "المهندسين", category: "مقهى", rating: "4.1", reviews: "920", phone: "01028055536", siteType: "none", siteLabel: "بدون موقع", address: "ميت عقبة، المهندسين" },
+      { id: "m4", name: "كافيه اريكه ARIKA CAFE", area: "المهندسين", category: "كافيه", rating: "4.8", reviews: "173", phone: "01033033077", siteType: "none", siteLabel: "بدون موقع", address: "شارع شهاب، المهندسين" },
+      { id: "m5", name: "يلا كافيه", area: "المهندسين", category: "مقهى", rating: "4.1", reviews: "406", phone: "01111230793", siteType: "none", siteLabel: "بدون موقع", address: "19-21 دمشق، المهندسين" },
+      { id: "m6", name: "VOG Specialty Coffee", area: "المهندسين", category: "مقهى", rating: "4.4", reviews: "634", phone: "01157554407", siteType: "social", siteLabel: "إنستجرام فقط", address: "9 الجزائر، المهندسين" },
+      { id: "m7", name: "كوفي لوكيشن", area: "المهندسين", category: "مطعم", rating: "3.8", reviews: "6,900", phone: "01010400675", siteType: "none", siteLabel: "بدون موقع", address: "13 جامعة الدول العربية، المهندسين" },
+      { id: "m8", name: "ماركيز كافيه ومطعم", area: "المهندسين", category: "مقهى", rating: "4.1", reviews: "49", phone: "01038380356", siteType: "none", siteLabel: "بدون موقع", address: "23 دجلة، أنس بن مالك، المهندسين" },
+      { id: "m9", name: "مطعم وكافيه هايتس", area: "المهندسين", category: "مطعم", rating: "4.0", reviews: "120", phone: "01014020995", siteType: "social", siteLabel: "فيسبوك فقط", address: "1 وادي النيل، المهندسين" },
+      { id: "m10", name: "موودز كافيه", area: "المهندسين", category: "مطعم", rating: "4.2", reviews: "200", phone: "01002007028", siteType: "social", siteLabel: "فيسبوك فقط", address: "5 شارع الزهور، المهندسين" },
+      { id: "m11", name: "Vevos Cafe & Restaurant", area: "المهندسين", category: "كافيه", rating: "4.4", reviews: "20", phone: "01144305644", siteType: "none", siteLabel: "بدون موقع", address: "43 جامعة الدول العربية / أول شهاب، المهندسين" },
+      { id: "m12", name: "World lounge & Cafe", area: "المهندسين", category: "مقهى", rating: "4.1", reviews: "308", phone: "01009006664", siteType: "none", siteLabel: "بدون موقع", address: "2 جامعة الدول العربية، المهندسين" },
+      { id: "m13", name: "Gheya Roof Cafe & Restaurant", area: "المهندسين", category: "مقهى", rating: "4.4", reviews: "129", phone: "01055959986", siteType: "none", siteLabel: "بدون موقع", address: "94 جامعة الدول العربية، المهندسين" },
+      { id: "m14", name: "سيلنترو جامعة الدول", area: "المهندسين", category: "كافيه", rating: "4.3", reviews: "5,723", phone: "01288944985", siteType: "website", siteLabel: "لديه موقع إلكتروني", address: "2 وادي النيل، جامعة الدول، المهندسين" }
+    ];
+
+    const PRESETS = {
+      full: `السلام عليكم يا فندم، معاكم م. عبدالرحمن عمرو.
+شفت تقييمات {name} في {area} ما شاء الله ممتازة على جوجل مابس، بس لاحظت إن مفيش منيو إلكتروني تفاعلي يسهّل على الزبون يشوف الأصناف بالأحجام ويطلب على طول من الموبايل.
+
+ده نموذج منيو مطعم وكافيه حي تقدروا تجربوه في 10 ثواني دلوقتي:
+https://tapmenueg.pages.dev/?s=demo&table=5
+
+نقدر نجهز منيو بنفس الشكل باسم {name} وألوانكم + QR للترابيزات + استقبال الطلبات مباشرة على واتسابكم خلال 24 ساعة بـ 1,500 ج فقط للسنة كلها (أقل من 125 ج في الشهر).
+
+لو تحبوا أعملكم معاينة مجانية ببعض أصنافكم النهاردة تشوفوها لايف، ابعتولي صورة المنيو هنا وهتشوفوه شغال قبل أي التزام.`,
+      short: `السلام عليكم، معاكم م. عبدالرحمن عمرو.
+شفت {name} في {area} على جوجل، وعملنالكم فكرة منيو QR للترابيزات وطلبات واتساب بـ 1,500 ج للسنة كلها بدل المنيوهات الورقية.
+جرّبوا الديمو الحي هنا: https://tapmenueg.pages.dev/?s=demo&table=5
+لو حابب أجهزلك نسخة باسم {name} تجربها مجاناً النهاردة ابعتلي صورة المنيو.`
+    };
+
+    const SENT_KEY = "menuegy_outreach_sent_v1";
+    const TPL_KEY = "tapmenueg_outreach_tpl_v4";
+    const MODE_KEY = "menuegy_outreach_mode_v1";
+    let currentFilter = "all";
+    let sentMap = {};
+    // Default to direct whatsapp:// protocol so mobile & desktop app open directly without WhatsApp Web
+    let openMode = localStorage.getItem(MODE_KEY) || "app";
+
+    try { sentMap = JSON.parse(localStorage.getItem(SENT_KEY) || "{}"); } catch(e) { sentMap = {}; }
+
+    const tplEl = document.getElementById("messageTemplate");
+    tplEl.value = localStorage.getItem(TPL_KEY) || PRESETS.full;
+
+    function updateOpenModeBtn() {
+      const btn = document.getElementById("openModeBtn");
+      if (!btn) return;
+      if (openMode === "app") {
+        btn.textContent = "وضع الفتح: تطبيق واتساب مباشرة ⚡";
+        btn.classList.add("active");
+      } else {
+        btn.textContent = "وضع الفتح: رابط المتصفح (wa.me)";
+        btn.classList.remove("active");
+      }
+    }
+
+    function toggleOpenMode() {
+      openMode = openMode === "app" ? "web" : "app";
+      localStorage.setItem(MODE_KEY, openMode);
+      updateOpenModeBtn();
+      renderLeads();
+      showToast(openMode === "app" ? "تم التفعيل: فتح تطبيق واتساب مباشرة بدون واتس ويب" : "تم التبديل لروابط wa.me");
+    }
+
+    updateOpenModeBtn();
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 2500);
+    }
+
+    function setPreset(type, btn) {
+      document.querySelectorAll(".preset-btn").forEach(b => {
+        if (b.id !== "openModeBtn") b.classList.remove("active");
+      });
+      if (btn) btn.classList.add("active");
+      tplEl.value = PRESETS[type];
+      saveTemplateAndRender();
+      showToast("تم تحديث قالب الرسالة لجميع الأرقام!");
+    }
+
+    function saveTemplateAndRender() {
+      localStorage.setItem(TPL_KEY, tplEl.value);
+      renderLeads();
+    }
+
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      renderLeads();
+    }
+
+    function buildPersonalMessage(lead) {
+      return (tplEl.value || PRESETS.full)
+        .replace(/\{name\}/g, lead.name)
+        .replace(/\{area\}/g, lead.area);
+    }
+
+    function getWaHref(lead) {
+      const intl = "2" + lead.phone.replace(/\D/g, "");
+      const msg = buildPersonalMessage(lead);
+      if (openMode === "app") {
+        return `whatsapp://send?phone=${intl}&text=${encodeURIComponent(msg)}`;
+      }
+      return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;
+    }
+
+    function markSent(id) {
+      sentMap[id] = true;
+      localStorage.setItem(SENT_KEY, JSON.stringify(sentMap));
+      setTimeout(renderLeads, 250);
+    }
+
+    function toggleSent(id) {
+      if (sentMap[id]) {
+        delete sentMap[id];
+      } else {
+        sentMap[id] = true;
+      }
+      localStorage.setItem(SENT_KEY, JSON.stringify(sentMap));
+      renderLeads();
+    }
+
+    function resetSentState() {
+      if (!confirm("تصفير علامات (تم الإرسال) لكل القائمة؟")) return;
+      sentMap = {};
+      localStorage.setItem(SENT_KEY, "{}");
+      renderLeads();
+      showToast("تم تصفير العداد.");
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(label);
+      } catch(e) {
+        prompt("انسخ النص:", text);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function renderLeads() {
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const filtered = LEADS.filter(lead => {
+        const isSent = !!sentMap[lead.id];
+        if (currentFilter === "no_site" && lead.siteType === "website") return false;
+        if (currentFilter === "الدقي" && lead.area !== "الدقي") return false;
+        if (currentFilter === "المهندسين" && lead.area !== "المهندسين") return false;
+        if (currentFilter === "pending" && isSent) return false;
+        if (currentFilter === "sent" && !isSent) return false;
+        if (q) {
+          const hay = `${lead.name} ${lead.area} ${lead.address} ${lead.phone} ${lead.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const sentCount = LEADS.filter(l => !!sentMap[l.id]).length;
+      document.getElementById("statTotal").textContent = LEADS.length;
+      document.getElementById("statSent").textContent = sentCount;
+      document.getElementById("statRemaining").textContent = LEADS.length - sentCount;
+
+      const grid = document.getElementById("leadsGrid");
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:var(--muted);">لا توجد نتائج مطابقة للفلتر الحالي.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(lead => {
+        const isSent = !!sentMap[lead.id];
+        const siteClass = lead.siteType === "none" ? "hot" : lead.siteType === "social" ? "social" : "site";
+        const waHref = getWaHref(lead);
+        return `
+          <div class="lead-card ${isSent ? "is-sent" : ""}">
+            <div>
+              <div class="card-top">
+                <div>
+                  <h3 class="lead-title">${escapeHtml(lead.name)}</h3>
+                  <div class="badges">
+                    <span class="badge area">${escapeHtml(lead.area)}</span>
+                    <span class="badge">${escapeHtml(lead.category)}</span>
+                    <span class="badge ${siteClass}">${escapeHtml(lead.siteLabel)}</span>
+                  </div>
+                </div>
+                <div class="rating"><i class="fa-solid fa-star"></i> ${escapeHtml(lead.rating)} (${escapeHtml(lead.reviews)})</div>
+              </div>
+              <div class="meta" style="margin-top:10px;">
+                <div><i class="fa-solid fa-location-dot"></i> ${escapeHtml(lead.address)}</div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div class="phone-row">
+                <span>${escapeHtml(lead.phone)}</span>
+                <button class="icon-btn" style="padding:3px 8px; font-size:0.75rem;" onclick="copyText('${lead.phone}', 'تم نسخ الرقم ${lead.phone}')">نسخ</button>
+              </div>
+              <div class="actions">
+                <a class="wa-btn" href="${waHref}" ${openMode === "web" ? 'target="_blank" rel="noopener"' : ''} onclick="markSent('${lead.id}')">
+                  <i class="fa-brands fa-whatsapp" style="font-size:1.15rem;"></i>
+                  <span>${isSent ? "إعادة الإرسال على واتساب" : "إرسال واتساب الآن"}</span>
+                </a>
+                <button class="icon-btn" title="نسخ الرسالة" onclick="copyText(buildPersonalMessage(LEADS.find(x=>x.id==='${lead.id}')), 'تم نسخ الرسالة المخصصة!')">
+                  <i class="fa-solid fa-copy"></i>
+                </button>
+                <button class="icon-btn sent-toggle ${isSent ? "active" : ""}" title="تحديد كـ تم الإرسال" onclick="toggleSent('${lead.id}')">
+                  <i class="fa-solid fa-check"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    renderLeads();
+  </script>
+</body>
+</html>
