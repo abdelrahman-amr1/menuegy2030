@@ -256,8 +256,9 @@
       <div class="template-header">
         <h2><i class="fa-solid fa-pen-to-square"></i> نص الرسالة التلقائية (بتتعدل لكل المطاعم فوراً)</h2>
         <div class="preset-btns">
-          <button class="preset-btn active" onclick="setPreset('full', this)">الرسالة الكاملة (مع معاينة مجانية)</button>
+          <button class="preset-btn active" onclick="setPreset('full', this)">الرسالة الكاملة (الديمو + الباقات)</button>
           <button class="preset-btn" onclick="setPreset('short', this)">رسالة سريعة 3 سطور</button>
+          <button class="preset-btn" onclick="setPreset('packages', this)">رد: الباقات والأسعار (عند الرد)</button>
           <button class="preset-btn" id="openModeBtn" onclick="toggleOpenMode()">وضع الفتح: تطبيق واتساب مباشرة</button>
           <button class="preset-btn" onclick="resetSentState()">تصفير عداد الإرسال</button>
         </div>
@@ -323,20 +324,32 @@
       full: `السلام عليكم يا فندم، معاكم م. عبدالرحمن عمرو.
 شفت تقييمات {name} في {area} ما شاء الله ممتازة على جوجل مابس، بس لاحظت إن مفيش منيو إلكتروني تفاعلي يسهّل على الزبون يشوف الأصناف بالأحجام ويطلب على طول من الموبايل.
 
-ده نموذج منيو مطعم وكافيه حي تقدروا تجربوه في 10 ثواني دلوقتي:
+ده نموذج منيو مطعم حي تقدروا تجربوه في 10 ثواني دلوقتي:
 https://tapmenueg.pages.dev/?s=demo&table=5
 
 نقدر نجهز منيو بنفس الشكل باسم {name} وألوانكم + QR للترابيزات + استقبال الطلبات مباشرة على واتسابكم خلال 24 ساعة بـ 1,500 ج فقط للسنة كلها (أقل من 125 ج في الشهر).
+تفاصيل الباقات والمميزات: https://tapmenueg.pages.dev/#pricing
 
 لو تحبوا أعملكم معاينة مجانية ببعض أصنافكم النهاردة تشوفوها لايف، ابعتولي صورة المنيو هنا وهتشوفوه شغال قبل أي التزام.`,
       short: `السلام عليكم، معاكم م. عبدالرحمن عمرو.
 شفت {name} في {area} على جوجل، وعملنالكم فكرة منيو QR للترابيزات وطلبات واتساب بـ 1,500 ج للسنة كلها بدل المنيوهات الورقية.
-جرّبوا الديمو الحي هنا: https://tapmenueg.pages.dev/?s=demo&table=5
-لو حابب أجهزلك نسخة باسم {name} تجربها مجاناً النهاردة ابعتلي صورة المنيو.`
+جرّبوا الديمو الحي: https://tapmenueg.pages.dev/?s=demo&table=5
+والباقات هنا: https://tapmenueg.pages.dev/#pricing`,
+      packages: `أهلاً بحضرتك يا فندم 🌹 دي كل تفاصيل باقات منصة TapMenu EG لتجهيز منيو {name}:
+https://tapmenueg.pages.dev/#pricing
+
+• باقة الشهر الواحد (Starter): 300 ج / شهر (حتى 50 صنف).
+• باقة التأسيس السنوية + QR: 1,500 ج / سنة كاملة (حتى 200 صنف + إدخال أول 40 صنف مجاناً + QR جاهز للطباعة على الترابيزات).
+• باقة الأعمال VIP: 2,500 ج / سنة (أصناف لا نهائية).
+
+وكمان تقدر تحسب توفيرك مقارنة بعمولات تطبيقات التوصيل من هنا:
+https://tapmenueg.pages.dev/about.html
+
+لو تحب نبدأ النهاردة ونسلّم منيو {name} خلال 24 ساعة، ابعتلي اللوجو وصورة المنيو.`
     };
 
     const SENT_KEY = "menuegy_outreach_sent_v1";
-    const TPL_KEY = "tapmenueg_outreach_tpl_v4";
+    const TPL_KEY = "tapmenueg_outreach_tpl_v5";
     const MODE_KEY = "menuegy_outreach_mode_v1";
     let currentFilter = "all";
     let sentMap = {};

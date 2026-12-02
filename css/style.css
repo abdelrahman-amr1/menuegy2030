@@ -1806,6 +1806,7 @@ footer {
   margin: 0 auto;
   position: relative;
   z-index: 5;
+  scroll-margin-top: 80px;
 }
 
 .lp-section-title-container {
